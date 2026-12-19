@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.mjs",
     "lint:encoding": "python scripts/check-encoding.py",
     "check:assets": "node scripts/check-assets.mjs",
     "check:assets:strict": "node scripts/check-assets.mjs --strict"
