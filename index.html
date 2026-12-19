@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8">
+<title>Conquesta Catalunya · Municipis a cop de dau</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Conquesta Catalunya: conquereix els 947 municipis a cop de dau. Simulació.">
+<meta name="theme-color" content="#0b0f16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Conquesta">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+</head><body>
+
+<!-- Juego. #frame es el lienzo (9:16 en modo TikTok) y lo ÚNICO que se graba.
+     #ctl (botones) está fuera del lienzo: nunca sale en la grabación. -->
+<div id="app">
+  <div id="frameWrap">
+    <div id="frame">
+      <svg id="map" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa dels municipis de Catalunya"><g id="g"></g></svg>
+      <div id="lower" aria-hidden="true"></div>   <!-- mitad inferior (50 %): panel oscuro con la senyera como divisoria -->
+      <header id="hd"><span id="h1"></span><span id="h2"></span></header>
+      <section id="pn" aria-live="polite"></section>
+      <!-- Guía de zonas ocupadas por la interfaz de TikTok (se oculta al grabar) -->
+      <div id="ttguide" aria-hidden="true">
+        <i class="g-top"></i><i class="g-bot"></i><i class="g-left"></i><i class="g-right"></i>
+        <span class="tabs">Seguint &nbsp;|&nbsp; Per a tu</span>
+        <span class="rail"><b></b><b></b><b></b><b></b><b></b></span>
+        <span class="cap"></span>
+      </div>
+    </div>
+  </div>
+  <footer id="ctl">
+    <button id="nx" hidden>⏭ Següent batalla</button>
+    <nav id="simnav" aria-label="Controls de simulació"></nav>
+  </footer>
+</div>
+
+<!-- Menú -->
+<div id="menu"><div class="menu-in">
+  <h1>CONQUESTA <span>CATALUNYA</span></h1>
+  <p class="sub">Conquereix els 947 municipis a cop de dau. Aprèn geografia catalana.</p>
+
+  <section class="menu-sec">
+    <h2>Simulació</h2>
+    <div class="row">
+      <select id="sc"></select>
+      <input id="seed" type="number" placeholder="Llavor (opcional)">
+    </div>
+    <div class="row" data-dev>
+      <input id="ep" type="text" inputmode="numeric" maxlength="4" placeholder="Episodi inicial (opcional)">
+    </div>
+    <div class="row">
+      <button class="g" id="bs">🎰 Simulació</button>
+      <button class="g" id="bc" style="display:none">▶️ Continua</button>
+      <button class="g" id="btt" data-dev>📱 Ajustos TikTok</button>
+    </div>
+    <div class="row">
+      <button class="g" id="bx">📤 Exporta partida</button>
+      <button class="g" id="bi">📥 Importa partida</button>
+      <input type="file" id="fi" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="menu-sec">
+    <h2>Simulació de comarques</h2>
+    <div class="row">
+      <input id="seedc" type="number" placeholder="Llavor (opcional)">
+      <input id="epc" type="text" inputmode="numeric" maxlength="4" placeholder="Episodi inicial (opcional)" data-dev>
+    </div>
+    <div class="row">
+      <button class="g" id="bsc">🗺️ Simulació de comarques</button>
+      <button class="g" id="bcc" style="display:none">▶️ Continua</button>
+    </div>
+    <div class="row">
+      <button class="g" id="bxc">📤 Exporta partida</button>
+      <button class="g" id="bic">📥 Importa partida</button>
+      <input type="file" id="fic" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="menu-sec">
+    <h2>Modo Libre</h2>
+    <div class="row">
+      <select id="sc-libre"></select>
+      <button class="g" id="bl-aleatori">🎲 Aleatori</button>
+    </div>
+    <div class="row">
+      <button class="g" id="bl">🚀 Iniciar Modo Libre</button>
+      <button class="g" id="blc" style="display:none">▶️ Continua</button>
+    </div>
+  </section>
+
+  <div id="note"></div>
+  <details><summary>Com es juga</summary>
+    <p>Comences en un municipi i ataques els seus veïns (els verds). Cada combat són 3 rondes: tots dos tiren un dau per ronda i sumen. Els punts es multipliquen per la població: ×1 fins a 2.000 hab., ×1,1 més de 2.000, ×1,2 més de 10.000, ×1,3 més de 50.000, ×1,4 més de 200.000 i ×1,5 més d'1 M. El teu imperi suma la població del que conquereix i guanya +0,1 a les 3, 7, 12, 18… conquestes (màx. ×2,5). Si el rival té 30 vegades menys població, tira un quart dau i es queda amb els 3 millors. Empat: guanya el més poblat.</p>
+    <p><b>Simulació:</b> sempre es conquereix l'<b>imperi sencer</b>. <b>Massacre:</b> si la victòria és per més del doble, el guanyador també absorbeix el seu veí més dèbil. <b>Conquesta doble:</b> una moneda per episodi; amb cara, el guanyador s'endú un imperi veí sencer.</p>
+    <p><b>Simulació de comarques:</b> les mateixes regles que la simulació de municipis, però cada unitat és una comarca sencera (població = suma dels seus municipis; veïnes = comarques que es toquen). Té la seva pròpia partida guardada, llavor, episodi i fitxer JSON.</p>
+    <p>Les poblacions són una estimació a partir de les seccions censals. Les fronteres estan simplificades. Dades de límits: ICGC. Joc de ficció.</p>
+  </details>
+</div></div>
+
+<!-- Ajustes TikTok (desplegable inferior) -->
+<aside id="ttcfg" hidden role="dialog" aria-label="Ajustos TikTok">
+  <header><b>📱 Ajustos TikTok</b><button class="g" id="tt-x" aria-label="Tanca">✕</button></header>
+  <label class="sw"><input type="checkbox" data-k="on"><span>Mode TikTok (llenç 9:16)</span></label>
+  <label><span class="t">Predefinit</span>
+    <select id="tt-pre"><option value="">Personalitzat</option><option value="std">Estàndard</option><option value="big">Panell compacte</option></select></label>
+  <fieldset><legend>Zones lliures de TikTok</legend>
+    <label><span class="t">Dalt</span><input type="range" data-k="top" min="0" max="25" step="1"><output></output></label>
+    <label><span class="t">Baix</span><input type="range" data-k="bottom" min="0" max="40" step="1"><output></output></label>
+    <label><span class="t">Esquerra</span><input type="range" data-k="left" min="0" max="15" step="1"><output></output></label>
+    <label><span class="t">Dreta</span><input type="range" data-k="right" min="0" max="25" step="1"><output></output></label>
+  </fieldset>
+  <fieldset><legend>Posició i mida dels components</legend>
+    <label><span class="t">Divisió mapa/panell</span><input type="range" data-k="split" min="35" max="65" step="1"><output></output></label>
+    <label><span class="t">HUD (vertical)</span><input type="range" data-k="hudY" min="-10" max="10" step="1"><output></output></label>
+    <label><span class="t">Targetes (vertical)</span><input type="range" data-k="cardsY" min="-15" max="15" step="1"><output></output></label>
+    <label><span class="t">Escut</span><input type="range" data-k="kEmb" min="50" max="180" step="5"><output></output></label>
+    <label><span class="t">Nom</span><input type="range" data-k="kName" min="60" max="150" step="5"><output></output></label>
+    <label><span class="t">Hab. · mun.</span><input type="range" data-k="kChip" min="60" max="160" step="5"><output></output></label>
+    <label><span class="t">Daus</span><input type="range" data-k="kDie" min="50" max="180" step="5"><output></output></label>
+    <label><span class="t">Resultat</span><input type="range" data-k="kSum" min="50" max="180" step="5"><output></output></label>
+    <label><span class="t">Espai entre files</span><input type="range" data-k="kGap" min="0" max="300" step="10"><output></output></label>
+  </fieldset>
+  <label><span class="t">Mida panell</span><input type="range" data-k="scale" min="70" max="130" step="5"><output></output></label>
+  <label class="sw"><input type="checkbox" data-k="hud"><span>Mostra el marcador (HUD)</span></label>
+  <label class="sw"><input type="checkbox" data-k="nav"><span>Mostra els controls de velocitat</span></label>
+  <label class="sw"><input type="checkbox" data-k="guide"><span>Mostra la guia de zones de TikTok</span></label>
+  <div class="row"><button class="g" id="tt-reset">Restableix</button><button id="tt-ok">Fet</button></div>
+</aside>
+
+<script type="module" src="/src/main.ts"></script>
+</body></html>

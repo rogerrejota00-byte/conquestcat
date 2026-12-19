@@ -1,0 +1,341 @@
+/* ===== Simulación (v4): tarjetas atacante/defensor, ruleta del nombre, dados y clasificación =====
+   Estructura TikTok: MAPA 0–60 % · PANEL 60–88 % (≈ 50 cqw de alto) · 88–100 % libre para cuenta y descripción.
+   La columna de botones ocupa el 14 % derecho, así que el panel mide ~83 % del ancho: en vez de ensanchar, las tarjetas son
+   verticales y compactas (escudo, nombre, datos, dados). Todo escala con el ancho del lienzo (cqw). */
+
+.versus{--u:1cqw;--sum-fs:clamp(11px,3.3cqw,14px);--sum-h:calc(var(--sum-fs) * 1.9);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0;align-items:stretch;position:relative}
+
+.vs-card{--c:var(--mu);--reel-fs:clamp(13px,4.5cqw,19px);--reel-h:calc(var(--reel-fs) * 2.45);--emb:clamp(22px,6.4cqw,30px);--chip-fs:clamp(9px,2.4cqw,11px);--sum-fs:clamp(11px,3.3cqw,14px);--sum-h:calc(var(--sum-fs) * 1.9);
+  position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:calc(var(--u) * .5);padding:calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 1.6);border-radius:calc(var(--u) * 4.5);overflow:hidden;
+  border:1.5px solid color-mix(in srgb,var(--c) 50%,transparent);
+  background:
+    radial-gradient(120% 70% at 50% 0%,color-mix(in srgb,var(--c) 34%,transparent),transparent 70%),
+    linear-gradient(170deg,rgba(26,34,52,.9),rgba(12,17,28,.92));
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 22px -10px var(--c);
+  transition:box-shadow .4s,opacity .4s,filter .4s}
+.vs-card::before{content:"";position:absolute;left:18%;right:18%;top:0;height:3px;border-radius:0 0 4px 4px;
+  background:var(--c);box-shadow:0 0 14px 1px var(--c)}
+.vs-card.atk{--c:var(--atk)}
+.vs-card.def{--c:var(--def)}
+.vs-card.locked{box-shadow:0 10px 28px rgba(0,0,0,.45),0 0 26px -4px var(--c),inset 0 0 0 1px var(--c)}
+/* Ganador: aro grueso + brillo; sin escalar para que nunca se salga de su hueco */
+.vs-card.win{box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 34px -2px var(--c),inset 0 0 0 2.5px var(--c)}
+.vs-card.lose{opacity:.5;filter:grayscale(.7)}
+.vs-card.win::after,.vs-card.lose::after{position:absolute;top:calc(var(--u) * 1.6);right:calc(var(--u) * 1.8);font-size:clamp(12px,3.6cqw,16px);line-height:1}
+.vs-card.win::after{content:"🏆";filter:drop-shadow(0 0 6px rgba(252,196,25,.8))}
+.vs-card.lose::after{content:"✖";color:var(--ko);font-weight:900}
+
+.vs-role{align-self:center;font-size:clamp(9px,2.6cqw,12px);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--c);
+  padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent)}
+
+/* nombre: escudo grande (arriba) + ruleta debajo. Alto fijo de 2 líneas → el diseño nunca salta */
+.vs-name{display:flex;flex:none;flex-direction:column;align-items:center;gap:calc(var(--u) * 1);min-width:0;width:100%;
+  height:calc(var(--emb) + var(--u) * 1 + var(--reel-h))}   /* alto fijo: escudo + 2 líneas, igual en las dos tarjetas */
+/* TAMAÑO FIJO: cada fila reserva su hueco aunque aún no tenga datos (sorteo, dados, resultado), así la tarjeta mide siempre lo mismo que con todo relleno */
+.vs-emb{flex:none;width:var(--emb);height:var(--emb);object-fit:contain;
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 10px color-mix(in srgb,var(--c) 45%,transparent))}
+.reel{flex:none;width:100%;min-width:0;height:var(--reel-h);display:flex;align-items:flex-start;justify-content:center;overflow:hidden;
+  font-size:var(--reel-fs)}
+.reel b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+  width:100%;font-size:1em;line-height:1.2;font-weight:800;text-align:center;overflow-wrap:break-word}
+.reel b.tick{animation:tick .16s ease-out}
+.reel.spinning b{display:block;white-space:nowrap;text-overflow:ellipsis;color:var(--tx);opacity:.8;font-weight:600}
+.reel.idle b{color:var(--mu);font-weight:500;font-size:.93em}
+.reel.locked b{color:var(--tx);text-shadow:0 0 14px color-mix(in srgb,var(--c) 80%,transparent);
+  animation:lock .42s cubic-bezier(.2,.9,.3,1)}
+@keyframes tick{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}
+@keyframes lock{0%{transform:translateY(55%);opacity:0;filter:blur(3px)}70%{opacity:1;filter:none}100%{transform:none}}
+
+.vs-chips{display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:3px;font-size:var(--chip-fs);color:var(--mu);
+  height:calc((var(--chip-fs) * 1.4 + 2px) * 2 + 3px);overflow:hidden}   /* siempre 2 líneas de hueco */
+.chip{padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.08);white-space:nowrap}
+.chip.m{color:var(--ac);font-weight:700;background:rgba(252,196,25,.14)}
+
+/* dados: más grandes, centrados */
+.vs-dice{--die:clamp(26px,8.2cqw,38px);display:flex;justify-content:center;flex-wrap:nowrap;height:var(--die);gap:calc(var(--u) * 1.2);
+  margin-top:2px;min-height:var(--die);align-items:center}
+.die{flex:0 1 var(--die);min-width:0;width:var(--die);height:var(--die);border-radius:calc(var(--die) * .26);display:grid;place-items:center;
+  background:linear-gradient(145deg,#fff,#c9d3e6);color:#10131c;font-size:calc(var(--die) * .84);line-height:1;
+  box-shadow:0 4px 0 rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.25),inset 0 2px 0 #fff}
+.die.off{background:rgba(255,255,255,.06);color:var(--mu);box-shadow:none;font-size:18px}
+.die.roll{animation:tumble .55s cubic-bezier(.3,.7,.4,1)}
+@keyframes tumble{
+  0%{transform:translateY(-26px) rotate(-260deg) scale(.6);opacity:0}
+  55%{transform:translateY(4px) rotate(18deg) scale(1.08);opacity:1}
+  75%{transform:translateY(-4px) rotate(-8deg)}
+  100%{transform:none}}
+.die.reroll-pending{background:none;border-radius:calc(var(--die) * .26);animation:reroll-shake .15s ease-in-out infinite,reroll-pulse .6s ease-in-out infinite,reroll-border .8s ease-in-out infinite;box-shadow:0 0 12px 4px #ffd84a,0 0 24px 8px #da121a,0 4px 0 rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.25),inset 0 2px 0 #fff;border:2px solid #ffd84a}
+@keyframes reroll-shake{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes reroll-border{0%,100%{border-color:#ffd84a}50%{border-color:#da121a}}
+@keyframes reroll-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+.vs-sum{margin-top:1px;font-variant-numeric:tabular-nums;font-weight:700;font-size:var(--sum-fs);line-height:1.35;height:var(--sum-h)}
+/* antes del resultado no existe .vs-sum: se reserva su hueco en la tarjeta (gap + alto + margen) */
+.vs-card:not(:has(.vs-sum)){padding-bottom:calc(var(--u) * 1.6 + var(--u) * .5 + var(--sum-h) + 1px)}
+.vs-sum small{color:var(--mu);font-weight:500}
+.vs-sum .r{display:inline-block;min-width:2.2ch;padding:0 8px;border-radius:9px;font-size:1.3em;font-weight:900;line-height:1.35;
+  background:rgba(255,255,255,.1);color:var(--c)}
+.vs-card.win .vs-sum .r{background:var(--c);color:#10131c;box-shadow:0 0 20px -2px var(--c)}
+.vs-card.lose .vs-sum .r{background:none;color:var(--mu);font-weight:700}
+.vs-round{text-align:center;font-size:12px;color:var(--tx);margin-top:8px;text-shadow:0 1px 8px #000,0 0 3px #000}
+.vs-end{text-align:center;margin-top:8px;padding:8px 10px 10px;border-radius:var(--r);background:rgba(14,20,32,.82);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line)}
+.vs-end button{margin:6px 4px 0;padding:8px 12px;font-size:13px}
+
+/* VS central: medallón que se solapa con las dos tarjetas (no consume ancho extra) */
+.vs-mid{align-self:center;position:relative;z-index:2;width:clamp(30px,9cqw,42px);height:clamp(30px,9cqw,42px);
+  margin:0 calc(clamp(30px,9cqw,42px) * -.32);display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffd84a,var(--ac) 45%,#b57600);color:#10131c;font-weight:900;
+  font-size:clamp(10px,3cqw,14px);border:2px solid rgba(255,255,255,.35);
+  box-shadow:0 0 0 3px rgba(10,14,22,.8),0 0 20px rgba(252,196,25,.55)}
+
+/* ===== Clasificación (popup tras cada 3 batallas). Vive DENTRO del lienzo para que salga en la grabación ===== */
+#rank{position:absolute;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
+  top:calc(var(--tt-top) * 1% + var(--safe-t) + 58px);bottom:calc(var(--tt-bottom) * 1% + 10px)}
+body.tiktok #rank{top:calc(var(--tt-top) * 1% + 58px)}
+body.tiktok #rank>*{zoom:var(--tt-scale)}
+.rk-card{position:relative;overflow:hidden;width:min(100%,400px);padding:19px 12px 12px;border-radius:20px;
+  border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);
+  background:
+    radial-gradient(120% 50% at 50% 0%,color-mix(in srgb,var(--ac) 22%,transparent),transparent 70%),
+    linear-gradient(170deg,rgba(26,34,52,.94),rgba(12,17,28,.94));
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 30px -12px var(--ac);
+  animation:rk-in .35s ease-out}
+@keyframes rk-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.rk-h{display:flex;flex-direction:column;align-items:center;margin-bottom:10px;text-align:center}
+.rk-h b{font-size:18px;color:var(--ac);letter-spacing:.03em;text-shadow:0 0 14px rgba(252,196,25,.4)}
+.rk-h small{font-size:11px;color:var(--mu)}
+.rk-list{position:relative;overflow:hidden}
+.rk-row{position:absolute;left:0;right:0;top:0;height:30px;display:grid;align-items:center;gap:6px;padding:0 8px;
+  grid-template-columns:20px 24px minmax(0,1fr) auto auto;border-radius:10px;background:rgba(255,255,255,.06);
+  transition:transform .9s cubic-bezier(.3,.8,.2,1),opacity .5s;font-size:13px}
+.rk-row.top1{background:linear-gradient(90deg,rgba(252,196,25,.34),rgba(255,255,255,.05));box-shadow:inset 0 0 0 1px rgba(252,196,25,.35)}
+.rk-row.top2{background:linear-gradient(90deg,rgba(200,210,225,.26),rgba(255,255,255,.05))}
+.rk-row.top3{background:linear-gradient(90deg,rgba(205,127,50,.28),rgba(255,255,255,.05))}
+.rk-pos{font-weight:800;text-align:center;color:var(--mu);font-variant-numeric:tabular-nums}
+.top1 .rk-pos{color:#fcc419}.top2 .rk-pos{color:#dfe6f0}.top3 .rk-pos{color:#e0955b}
+.rk-emb{width:22px;height:22px;object-fit:contain}
+.rk-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.rk-n{font-weight:800;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.rk-d{display:flex;gap:4px;min-width:50px;justify-content:flex-end;font-size:10.5px;font-weight:800}
+.rk-d i{font-style:normal;padding:0 5px;border-radius:99px}
+.rk-d .up{color:var(--ok);background:rgba(53,208,127,.14)}
+.rk-d .dn{color:var(--ko);background:rgba(232,50,60,.14)}
+.rk-d .plus{color:var(--ac);background:rgba(252,196,25,.14)}
+
+/* Ya no hace falta encoger las tarjetas en lienzos estrechos: todo escala con cqw.
+   Solo se compacta la clasificación. */
+@container (max-width:420px){
+  .rk-row{font-size:12px;gap:5px}
+}
+@media(max-height:640px){.vs-dice{margin-top:0}.vs-round{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){.reel b,.die.roll,.die.reroll-pending,.rk-card{animation:none!important}.rk-row{transition:none!important}}
+
+/* ===== Filas alineadas entre las dos tarjetas =====
+   Sin subgrid (daba problemas en algunos móviles): TODAS las filas tienen altura fija e idéntica en ambas tarjetas
+   (escudo, nombre = 2 líneas, datos = 2 líneas, dados, resultado), así cada componente queda a la misma altura que su equivalente.
+   El nombre se alinea arriba (reel: align-items:flex-start): uno de 1 línea y otro de 2 empiezan en la misma línea. */
+
+/* ===== Dados con imagen (dados/1.png … 6.png) =====
+   La cara es una imagen con transparencia: se quita el fondo/sombra de caja y se deja una sombra proyectada suave. */
+.die:not(.off):not(.reroll-pending){background:none;box-shadow:none;border-radius:0;font-size:0;
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.die img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+
+/* ===== Tarjetas unidas: forman un solo bloque con el VS solapado en la costura ===== */
+.vs-card.atk{border-radius:calc(var(--u) * 4.5) calc(var(--u) * 1.2) calc(var(--u) * 1.2) calc(var(--u) * 4.5);padding-right:calc(var(--u) * 4.2)}
+.vs-card.def{border-radius:calc(var(--u) * 1.2) calc(var(--u) * 4.5) calc(var(--u) * 4.5) calc(var(--u) * 1.2);padding-left:calc(var(--u) * 4.2)}
+.vs-mid{width:clamp(36px,11cqw,50px);height:clamp(36px,11cqw,50px);margin:0 calc(clamp(36px,11cqw,50px) * -.5);font-size:clamp(11px,3.4cqw,16px)}
+
+
+/* ===== v5 · Duelo en un solo panel =====
+   1) un único panel con dos mitades y una costura de luz · 2) escudo grande de fondo · 3) barra de fuerza
+   4) datos en una línea · 5) dados y resultado más grandes · 6) rol como cinta de esquina */
+.versus{border-radius:calc(var(--u) * 4.5);overflow:hidden;border:1.5px solid rgba(255,255,255,.16);
+  background:linear-gradient(170deg,rgba(26,34,52,.9),rgba(12,17,28,.92));
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.versus::after{content:"";position:absolute;z-index:1;left:50%;top:8%;bottom:8%;width:1px;pointer-events:none;
+  background:linear-gradient(transparent,rgba(255,255,255,.4) 30%,rgba(255,255,255,.4) 70%,transparent)}
+.vs-card,.vs-card.atk,.vs-card.def{isolation:isolate;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  padding-top:calc(var(--u) * 5.4);
+  background:radial-gradient(120% 70% at 50% 0%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%)}
+.vs-card.atk{padding-right:calc(var(--u) * 4.2)}
+.vs-card.def{padding-left:calc(var(--u) * 4.2)}
+.vs-card::before{left:0;right:0;border-radius:0}
+.vs-card.locked{box-shadow:none}
+.vs-card.win{box-shadow:inset 0 -3px 0 var(--c),inset 0 0 44px -14px var(--c);
+  background:radial-gradient(120% 70% at 50% 0%,color-mix(in srgb,var(--c) 50%,transparent),transparent 72%)}
+.vs-card.win .reel b{text-shadow:0 0 16px color-mix(in srgb,var(--c) 80%,transparent)}
+.vs-card.def::after{right:auto;left:calc(var(--u) * 1.8)}
+
+/* 2) escudo grande y tenue detrás del contenido */
+.vs-name{height:var(--reel-h)}
+.vs-emb{position:absolute;z-index:-1;left:50%;top:var(--emb-top,55%);width:78%;height:auto;aspect-ratio:1;max-width:none;transform:translate(-50%,-50%);
+  object-fit:contain;opacity:.17;filter:none;pointer-events:none;
+  -webkit-mask-image:radial-gradient(circle,#000 42%,transparent 76%);mask-image:radial-gradient(circle,#000 42%,transparent 76%)}
+.vs-card.win .vs-emb{opacity:.3}
+
+/* 6) rol: cinta de esquina */
+.vs-role{position:absolute;top:3px;z-index:2;align-self:auto;font-size:clamp(8px,2.3cqw,10px);letter-spacing:.12em;padding:2px 8px 2px 7px;
+  border-radius:0 0 8px 0;background:color-mix(in srgb,var(--c) 22%,transparent)}
+.vs-card.atk .vs-role{left:0}
+.vs-card.def .vs-role{right:0;border-radius:0 0 0 8px;padding:2px 7px 2px 8px}
+
+/* 4) datos en una sola línea */
+.vs-chips{display:block;height:calc(var(--chip-fs) * 1.5);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.vs-card{--chip-fs:clamp(9px,2.6cqw,11.5px)}
+
+/* 5) dados y resultado más grandes */
+.vs-dice{--die:clamp(32px,9.8cqw,46px)}
+.vs-card{--sum-fs:clamp(12px,3.7cqw,16px);--sum-h:calc(var(--sum-fs) * 2.7)}
+.vs-sum{display:flex;align-items:center;justify-content:center;gap:.35em;white-space:nowrap;line-height:1}
+.vs-sum .r{font-size:1.75em;padding:0 .3em;border-radius:.35em;line-height:1.3}
+
+/* 3) barra de fuerza (se reparte según los totales de cada lado) */
+.vs-bar{position:absolute;left:0;right:0;bottom:0;z-index:2;height:max(4px,calc(var(--u) * 1.1));display:flex;background:rgba(255,255,255,.06);pointer-events:none}
+.vs-bar i{display:block;flex-basis:0;min-width:0;animation:bar-in .5s cubic-bezier(.3,.8,.2,1) .3s backwards}   /* espera a que caiga el dado */
+.vs-bar.still i{animation:none}
+.vs-bar .a{background:var(--atk);box-shadow:0 0 12px var(--atk)}
+.vs-bar .d{background:var(--def);box-shadow:0 0 12px var(--def)}
+.vs-bar.idle{opacity:.35}
+@keyframes bar-in{from{flex-grow:var(--f,1)}}
+@media(prefers-reduced-motion:reduce){.vs-bar i{animation:none!important}}
+
+/* ===== v7 · VS simple (senyera) y número del resultado ===== */
+/* VS: disco con las 9 franjas de la senyera y las letras blancas con contorno oscuro. Sin brillos ni animación. */
+.vs-mid{--vs:clamp(26px,7.8cqw,34px);width:var(--vs);height:var(--vs);margin:0 calc(var(--vs) * -.5);border:1.5px solid rgba(255,243,201,.55);opacity:.92;
+  background:linear-gradient(#fcc419 0 11.1%,#da121a 11.1% 22.2%,#fcc419 22.2% 33.3%,#da121a 33.3% 44.4%,#fcc419 44.4% 55.5%,#da121a 55.5% 66.6%,#fcc419 66.6% 77.7%,#da121a 77.7% 88.8%,#fcc419 88.8%);
+  color:#fff;font-style:normal;font-weight:900;letter-spacing:.02em;font-size:calc(var(--vs) * .4);
+  -webkit-text-stroke:calc(var(--vs) * .07) #0b1020;paint-order:stroke fill;text-shadow:none;
+  box-shadow:0 0 0 2px rgba(8,12,20,.7),0 2px 8px rgba(0,0,0,.4);animation:none}
+.vs-mid::before{content:none}
+
+/* Resultado en una línea; solo el número es protagonista */
+.vs-card{--sum-h:calc(var(--sum-fs) * 2.5);padding-bottom:calc(var(--u) * 3.2)}
+.vs-card:not(:has(.vs-sum)){padding-bottom:calc(var(--u) * 3.2 + var(--u) * .5 + var(--sum-h) + var(--u) * .4 + 1px)}
+.vs-sum{flex-direction:row;gap:.3em;margin-top:calc(var(--u) * .4);line-height:1}
+.vs-sum small{font-size:.8em}
+.vs-sum .r{min-width:3ch;padding:0 .3em;border-radius:.34em;font-size:1.75em;font-weight:900;line-height:1.2;text-align:center;
+  letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--c);background:rgba(255,255,255,.1);
+  box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);animation:r-pop .32s cubic-bezier(.2,.9,.3,1)}
+.vs-card.win .vs-sum .r{color:#0b1020;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 68%,#fff),var(--c));
+  box-shadow:0 0 22px -1px var(--c),inset 0 1px 0 rgba(255,255,255,.5);text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.vs-card.lose .vs-sum .r{background:none;box-shadow:none;color:var(--mu)}
+@keyframes r-pop{0%{transform:scale(.7);opacity:.3}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.vs-sum .r{animation:none!important}}
+
+/* ===== Jornades (varios duelos a la vez) y Massacre ===== */
+.vs-massacre{margin-top:8px;padding:7px 12px;border-radius:var(--r);text-align:center;font-weight:700;font-size:13px;color:#fff;
+  background:rgba(48,12,18,.97);border:1px solid var(--ko);box-shadow:0 0 22px -6px var(--ko);}
+.vs-massacre b{color:#ff7b82;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+/* destello en la frontera del duelo (color del ganador) */
+path.flash{animation:fl-b .9s ease-out forwards}
+@keyframes fl-b{0%{stroke-opacity:1;stroke-width:10px}100%{stroke-opacity:0;stroke-width:2px}}
+
+/* Barra de progreso: el color del vencido se atenúa */
+.vs-bar i{transition:opacity .35s,filter .35s}
+.vs-bar.res-a .d,.vs-bar.res-d .a{opacity:.25;filter:saturate(.4);box-shadow:none}
+/* Senyera en el borde superior de la clasificación (igual que en la barra del HUD) */
+.rk-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;z-index:1;
+  background:linear-gradient(#fcc419 0 20%,#da121a 20% 40%,#fcc419 40% 60%,#da121a 60% 80%,#fcc419 80%);opacity:.9}
+.vs-massacre{margin-top:0}
+
+
+/* =====================================================================
+   UN SOLO LENGUAJE VISUAL
+   Radio, borde, sombra, espaciado y transición únicos para HUD, panel,
+   clasificación, popup y alertas. Colores con significado:
+   dorado = líder / conquesta doble / título · verde = victoria · rojo = derrota y massacre
+   ===================================================================== */
+:root{
+  --rd:14px; --bw:1px; --bc:rgba(255,255,255,.16);
+  --sh:0 10px 28px rgba(0,0,0,.45); --gp:10px;
+  --t:.28s; --ease:cubic-bezier(.2,.8,.2,1);
+  --gold:#fcc419; --win:#35d07f; --loss:#e8323c;
+  --r:var(--rd);
+  --def:#ff4a3d;            /* defensor en rojo */
+}
+#hd,body.tiktok #hd{border:var(--bw) solid var(--bc);border-bottom:0;border-radius:var(--rd) var(--rd) 0 0;box-shadow:var(--sh)}
+#hd b,#h1 b,#h2 b{color:var(--tx,#fff);text-shadow:none}
+.versus{border-radius:var(--rd);border:var(--bw) solid var(--bc);box-shadow:var(--sh)}
+body.tt-nohud #pn .versus{border-radius:var(--rd);border-top-width:var(--bw)}
+#pn:not(:has(.versus)){border:var(--bw) solid var(--bc);box-shadow:var(--sh);padding:var(--gp) 14px}
+body.tt-nohud #pn:not(:has(.versus)){border-radius:var(--rd);border-top-color:var(--bc)}
+.rk-card{border-radius:var(--rd);border:var(--bw) solid var(--bc);box-shadow:var(--sh);
+  background:linear-gradient(170deg,rgba(26,34,52,.94),rgba(12,17,28,.94))}
+.vs-end{border-radius:var(--rd)}
+.vs-massacre{border-radius:var(--rd);border:var(--bw) solid var(--loss);box-shadow:var(--sh)}
+.chip.m{color:var(--tx,#fff);background:rgba(255,255,255,.1)}
+
+/* victoria = verde · derrota = rojo (los colores de rol, cian y violeta, solo identifican atacante/defensor) */
+.vs-card.win{box-shadow:inset 0 -3px 0 var(--win),inset 0 0 44px -14px var(--win)}
+.vs-card.win::after{content:"✔";color:var(--win);font-weight:900;filter:none}
+.vs-card.win .vs-sum .r{background:var(--win);color:#06210f;box-shadow:0 0 20px -2px var(--win)}
+.vs-card.lose{border-color:color-mix(in srgb,var(--loss) 45%,transparent)}
+.vs-card.lose::after{color:var(--loss)}
+
+/* escudos más grandes y visibles */
+.vs-emb{width:96%;opacity:.28;-webkit-mask-image:radial-gradient(circle,#000 50%,transparent 80%);mask-image:radial-gradient(circle,#000 50%,transparent 80%)}
+.vs-card.win .vs-emb{opacity:.46}
+.rk-row{grid-template-columns:20px 28px minmax(0,1fr) auto auto}
+.rk-emb{width:26px;height:26px}
+
+/* ---------- Transiciones: misma duración y curva para panel, barra, clasificación, popup y alertas ---------- */
+@keyframes pn-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pn-out{to{opacity:0;transform:translateY(10px)}}
+#pn.enter{animation:pn-in var(--t) var(--ease)}
+#pn.leave{animation:pn-out var(--t) var(--ease) forwards;pointer-events:none}
+body.playing #hd{animation:pn-in var(--t) var(--ease)}
+#hd{transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s}
+/* la barra se va con la clasificación y con la conquesta doble */
+body:has(#rank:not(.leaving)) #hd,body.doble-on #hd{opacity:0;transform:translateY(10px);visibility:hidden;pointer-events:none;
+  transition:opacity var(--t) var(--ease),transform var(--t) var(--ease),visibility 0s linear var(--t)}
+.rk-card{animation:pn-in var(--t) var(--ease)}
+#rank.leaving{animation:pn-out var(--t) var(--ease) forwards;pointer-events:none}
+.vs-massacre{animation:pn-in var(--t) var(--ease)}
+#massacre.leaving{animation:pn-out var(--t) var(--ease) forwards}
+
+/* ---------- Massacre: destello rojo en la frontera y temblor de cámara ---------- */
+path.flash.big{animation:fl-big 1.1s ease-out forwards;filter:drop-shadow(0 0 8px #e8323c)}
+@keyframes fl-big{0%{stroke-opacity:1;stroke-width:18px}100%{stroke-opacity:0;stroke-width:2px}}
+#map.shake{animation:shake .5s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{10%,90%{transform:translate(-1px,0)}20%,80%{transform:translate(3px,-1px)}30%,50%,70%{transform:translate(-6px,2px)}40%,60%{transform:translate(6px,-2px)}}
+@media(prefers-reduced-motion:reduce){#map.shake{animation:none}#pn.enter,#pn.leave,.rk-card,#rank.leaving,.vs-massacre,#massacre.leaving,.rk-d .up,.rk-d .dn,.rk-row.mv-up,.rk-row.mv-dn{animation:none!important}}
+
+/* ---------- Clasificación: flechas animadas y resalte de quien cambia de posición ---------- */
+.rk-d .up,.rk-d .dn{display:inline-block}
+.rk-d .up{animation:arr-up .8s ease-in-out var(--d,900ms) 3}
+.rk-d .dn{animation:arr-dn .8s ease-in-out var(--d,900ms) 3}
+@keyframes arr-up{50%{transform:translateY(-3px)}}
+@keyframes arr-dn{50%{transform:translateY(3px)}}
+.rk-row.mv-up{animation:rk-up 1.5s ease-out var(--d,900ms) backwards}
+.rk-row.mv-dn{animation:rk-dn 1.5s ease-out var(--d,900ms) backwards}
+@keyframes rk-up{0%{box-shadow:0 0 0 0 rgba(53,208,127,0)}30%{box-shadow:inset 0 0 0 1.5px var(--win),0 0 16px -2px var(--win)}100%{box-shadow:0 0 0 0 rgba(53,208,127,0)}}
+@keyframes rk-dn{0%{box-shadow:0 0 0 0 rgba(232,50,60,0)}30%{box-shadow:inset 0 0 0 1.5px var(--loss),0 0 16px -2px var(--loss)}100%{box-shadow:0 0 0 0 rgba(232,50,60,0)}}
+.rk-row.newlead{box-shadow:inset 0 0 0 1.5px var(--gold),0 0 18px -2px var(--gold)}
+
+/* ---------- Confeti final y botones de repetir (fuera del lienzo) ---------- */
+#confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+#redo{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#redo[hidden]{display:none}
+#redo button{margin:0;padding:8px 14px;font-size:13px}
+#redo button:disabled{opacity:.4;cursor:default}
+/* ---------- Ganador: tarjeta entera y barra en verde · perdedor sin marca ---------- */
+.vs-card.win{--c:var(--win);background:linear-gradient(180deg,rgba(53,208,127,.4),rgba(53,208,127,.18));
+  box-shadow:inset 0 -3px 0 var(--win),inset 0 0 44px -10px var(--win)}
+.vs-card.win::after{content:"🏆";color:inherit;filter:drop-shadow(0 0 6px rgba(252,196,25,.8))}
+.vs-card.lose::after{content:none}
+.vs-bar.res-a .a,.vs-bar.res-d .d{background:var(--win);box-shadow:0 0 12px var(--win)}
+
+/* ===== Modo Libre: HUD de vidas, objetivos y pantallas de inicio/fin ===== */
+.libre-hud{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;text-align:center;margin-top:8px}
+.libre-title{font-size:clamp(14px,4cqw,18px);font-weight:800;color:var(--gold);letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 14px rgba(252,196,25,.4)}
+.libre-hearts{font-size:clamp(16px,5cqw,22px);line-height:1}
+.libre-muni{font-size:clamp(12px,3.2cqw,15px);color:var(--mu);text-shadow:0 1px 6px #000}
+.libre-targets{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.libre-targets-label{font-size:12px;color:var(--mu);margin-right:6px;text-shadow:0 1px 6px #000}
+.libre-target{font-size:12px;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--bc);color:var(--tx);cursor:pointer;white-space:nowrap}
+.libre-target:hover{background:color-mix(in srgb,var(--atk) 25%,transparent);border-color:var(--atk)}
+.libre-target:active{transform:scale(.95)}
