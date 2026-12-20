@@ -385,16 +385,47 @@ html body.tiktok.playing #hd{top:calc(var(--tt-top) * 1% + var(--hud-y))}
    ===================================================================== */
 /* ===== Conquista doble integrada en #pn ===== */
 html body #pn #doble-popup{position:relative;inset:auto;flex:1 1 auto;width:100%;min-height:0;
-  display:flex;align-items:center;justify-content:center;z-index:1;pointer-events:none;opacity:1;transition:none}
+  display:flex;align-items:stretch;justify-content:center;z-index:1;pointer-events:none;opacity:1;transition:none}
 html body #pn #doble-popup.hidden{display:none}
+
 html body #pn #doble-popup .popup-card{
-  --cs:min(24cqh,26cqw);
-  width:100%;height:100%;max-width:none;padding:calc(var(--u) * 1.5) calc(var(--u) * 3);
-  gap:calc(var(--u) * 1.5);justify-content:center;
-  background:none;border:0;border-radius:0;box-shadow:none;animation:none;filter:none}
-html body #pn #doble-popup.res-cruz .popup-card{filter:saturate(.35) brightness(.9)}
-html body #pn #doble-popup .dc-target{font-size:clamp(12px,3.6cqw,16px);min-height:2.6em}
-html body #pn #doble-popup .dc-slot{font-size:1.15em;font-weight:800}
+  --cs:min(27cqh,30cqw);
+  display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
+  width:100%;height:100%;max-width:none;padding:calc(var(--cs) * .18) 4cqw 3cqh;gap:0;
+  background:radial-gradient(60% 45% at 50% 38%,rgba(252,196,25,.16),transparent 72%);
+  border:0;border-radius:0;box-shadow:none;animation:none;overflow:visible;text-align:center}
+html body #pn #doble-popup.res-cara .popup-card{background:radial-gradient(60% 45% at 50% 38%,rgba(53,208,127,.2),transparent 72%)}
+html body #pn #doble-popup.res-cruz .popup-card{background:radial-gradient(60% 45% at 50% 38%,rgba(232,50,60,.18),transparent 72%);filter:saturate(.4) brightness(.9)}
+
+/* insignia: pequeña, arriba, sin pisar la senyera */
+html body #pn #doble-popup .dc-badge{margin-top:1cqh;font-size:clamp(10px,3cqw,13px);padding:3px 14px}
+
+/* moneda: grande y centrada; margen superior para el salto del lanzamiento */
+html body #pn #doble-popup .dc-coin{width:auto;display:flex;justify-content:center}
+html body #pn #doble-popup .coin-wrapper{width:var(--cs);height:var(--cs);margin:calc(var(--cs) * .32) 0 calc(var(--cs) * .1)}
+html body #pn #doble-popup .coin-face img{width:46%;height:46%}
+html body #pn #doble-popup .coin-face span{font-size:clamp(9px,2.6cqw,13px);margin-top:2px}
+html body #pn #doble-popup .coin-back i{font-size:calc(var(--cs) * .4)}
+
+/* objetivo: pila vertical, el rival es el protagonista */
+html body #pn #doble-popup .dc-target{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqh;
+  width:100%;min-height:0;height:auto;white-space:normal;overflow:visible;
+  font-size:clamp(12px,3.6cqw,16px);color:var(--mu)}
+html body #pn #doble-popup .dc-target:empty{min-height:calc(var(--cs) * .9)}
+html body #pn #doble-popup .dc-fixed{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4em .6em;line-height:1.2}
+html body #pn #doble-popup .dc-emb{width:1.9em;height:1.9em;margin:0}
+html body #pn #doble-popup .dc-who-n{color:var(--tx);font-weight:800;font-size:1.15em}
+html body #pn #doble-popup .dc-verb{color:var(--mu);font-weight:500}
+
+html body #pn #doble-popup .dc-slot{
+  display:block;width:min(100%,92%);min-height:0;padding:.35em .9em;
+  font-size:clamp(17px,6cqw,26px);font-weight:900;line-height:1.15;color:var(--gold);
+  border-radius:var(--rd);background:rgba(252,196,25,.1);box-shadow:inset 0 0 0 1px rgba(252,196,25,.4);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #pn #doble-popup .dc-slot:empty{visibility:hidden}
+html body #pn #doble-popup .dc-slot b{color:inherit;font-weight:inherit}
+html body #pn #doble-popup .dc-slot-lock{color:#fff;background:rgba(53,208,127,.18);box-shadow:inset 0 0 0 1.5px var(--win)}
 
 .dc-badge{align-self:center;display:inline-block;padding:3px 12px;border-radius:99px;white-space:nowrap;text-transform:uppercase;
   font-size:clamp(10px,3cqw,13px);font-weight:900;letter-spacing:.12em;color:#10131c;

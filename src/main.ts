@@ -934,7 +934,7 @@ await pause(1150,SIM.speed,reduced,250);
     const o = pool.filter(x => x !== seq[k + 1]);
     seq[k] = o[Math.floor(Math.random() * o.length)];
   }
-  tgt.innerHTML = `<div class="dc-fixed"><img class="dc-emb" src="${src}" alt="" width="20" height="20" style="vertical-align:middle;margin-right:4px"><b>${escH(lab(winner))}</b> <span style="opacity:.85">conquereix també</span></div><div class="dc-slot" id="doble-slot"></div>`;
+  tgt.innerHTML = `<div class="dc-fixed"><img class="dc-emb" src="${src}" alt="" width="28" height="28"><span class="dc-who-n">${escH(lab(winner))}</span><span class="dc-verb">conquereix també</span></div><div class="dc-slot" id="doble-slot"></div>`;
 const slotEl = document.getElementById('doble-slot')!;
   for (let k = 0; k < nSpin; k++) {
     if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
