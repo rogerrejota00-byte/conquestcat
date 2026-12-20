@@ -117,21 +117,16 @@ function fit(){const[a,b]=sz();vb.h=vb.w*b/a;setVB()}
 /** Todo el mapa, centrado y con margen, sea cual sea la proporción del contenedor. */
 let ext:{x:number;y:number;w:number;h:number}|null=null;
 function extent(){if(!ext){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<N;i++){const r=bb(i);x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.width);y1=Math.max(y1,r.y+r.height)}ext={x:x0,y:y0,w:x1-x0,h:y1-y0}}return ext}
-/** Hueco (px) que tapan arriba y abajo el HUD, los márgenes de TikTok y las tarjetas flotantes. */
-/** Mapa = mitad superior del lienzo (public-ui.css): solo hace falta aire arriba (pestañas de TikTok / notch) y un poco abajo. */
-function insets(){const h=$("#frame").getBoundingClientRect().height||sz()[1];const playing=document.body.classList.contains("playing");let t=0;
- if(TT.on)t+=h*TT.top/100;                                       // pestañas «Siguiendo | Para ti» de TikTok
- else if(playing)t+=8+(parseFloat(getComputedStyle($("#frame")).paddingTop)||0);   // notch / barra de estado
- if(playing)t+=TT.on?18:22;   // barra «imperis · episodi · batalla» arriba (en TikTok va pegada al borde de la zona segura)
- return{t,b:6}}
+/** Zona de referencia del encuadre (el recuadro): del margen seguro superior al inicio del panel. El SVG ocupa todo el lienzo. */
+function zone(){const b=sz()[1],top=TT.on?b*TT.top/100:(parseFloat(getComputedStyle($("#frame")).paddingTop)||0)+(document.body.classList.contains("playing")?8:0),bot=b*(TT.on?TT.split:50)/100,h=Math.max(60,bot-top);return{top,bot,h,cy:(top+bot)/2}}
+function insets(){const z=zone();return{t:z.top,b:6}}
 /** Mapa entero, de lado a lado del lienzo (2 % de aire), centrado en el hueco libre. */
 const FULL_K=.911;   // factor de aire del mapa entero (menor = más grande)
 /** Encuadre del mapa entero: el mismo en reposo y en cualquier zoom out de la simulación. */
-function fullView(){const[a,b]=sz(),e=extent(),I=insets(),be=Math.max(120,b-I.t-I.b);
- const sw=TT.on?Math.max(.4,1-(TT.left+TT.right)/100):1;                 // fracción del ancho que queda libre a los lados
- const w=Math.max(e.w/sw,e.h*a/be)*FULL_K,s=a/w;
- const dx=0;   // centrado respecto al ancho total del lienzo (no a la zona segura)
- return{x:e.x+e.w/2-w/2-dx,y:e.y+e.h/2-((I.t+b-I.b)/2)/s,w,h:w*b/a}}
+function fullView(){const[a,b]=sz(),e=extent(),z=zone();
+  const sw=TT.on?Math.max(.4,1-(TT.left+TT.right)/100):1;
+  const w=Math.max(e.w/sw,e.h*a/Math.max(120,z.h-12))*FULL_K,s=a/w;
+  return{x:e.x+e.w/2-w/2,y:e.y+e.h/2-z.cy/s,w,h:w*b/a}}
 function fitAll(){const[a,b]=sz();if(!a||!b)return;Object.assign(vb,fullView());setVB()}
 /** Si cambia el tamaño del mapa (giro, teclado, panel…) se conserva el centro y el ancho de vista. */
 let lastIds:number[]=[];   // último encuadre pedido (combate o mapa entero): refit() lo reutiliza en vez de volver al mapa completo
@@ -249,7 +244,7 @@ function applyTT(){
  if(DEV_TOOLS)try{localStorage.setItem("cc_tt",JSON.stringify(TT))}catch(e){}}
 let ttPrev=false;
 const demoCards=()=>{const c=(k:string,r:string,n:string,v:number[],w:string)=>`<div class="vs-card ${k} locked${w}"><div class="vs-role">${r}</div><div class="vs-name"><div class="reel locked"><b style="font-size:${nameFs(n)}">${n}</b></div></div><div class="vs-chips">1.560 hab. · 1 mun.</div><div class="vs-dice">${v.map(x=>`<span class="die">${dieFace(x)}</span>`).join("")}</div><div class="vs-sum"><span class="f">${v.reduce((a,b)=>a+b,0)} <small>· 1.0</small></span><span class="r">${v.reduce((a,b)=>a+b,0)}.0</span></div></div>`;
- return `<div class="versus">${c("atk","Atacant","Vilamòs",[4,2,6],"")}<div class="vs-mid">VS</div>${c("def","Defensor","Sant Pau de Segúries",[5,6,3]," win")}</div><button class="g" disabled>⏭ Següent batalla</button>`};
+  return `<div class="versus"><div class="vs-side atk">${c("atk","","Vilamòs",[4,2,6],"")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${c("def","","Sant Pau de Segúries",[5,6,3]," win")}</div></div><button class="g" disabled>⏭ Següent batalla</button>`};
 /** Abre/cierra el panel. Si no hay partida, enseña una vista previa con datos de ejemplo para ajustar con el mapa real detrás. */
 function ttOpen(open:boolean){
  if(open){if(!document.body.classList.contains("playing")){ttPrev=true;document.body.classList.add("playing","sim","tt-prev");
@@ -279,7 +274,7 @@ function frame(ids:number[],ms=850):Promise<void>{
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const i of ids){const r=bb(i);x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.width);y1=Math.max(y1,r.y+r.height)}
   const px=(x1-x0)*.1+15,py=(y1-y0)*.1+15;x0-=px;x1+=px;y0-=py;y1+=py;
-  const[a,b]=sz(),I=insets(),be=Math.max(60,b-I.t-I.b),w=Math.max(x1-x0,(y1-y0)*a/be,150),h=w*b/a,s=a/w,f={...vb},t=ids.length===N?fullView():{x:(x0+x1)/2-w/2,y:(y0+y1)/2-((I.t+b-I.b)/2)/s,w,h},t0=performance.now(),d=cameraDelay(ms,SIM.speed,reducedMotion());
+  const[a,b]=sz(),z=zone(),be=Math.max(60,z.h-12),w=Math.max(x1-x0,(y1-y0)*a/be,150),h=w*b/a,s=a/w,f={...vb},t=ids.length===N?fullView():{x:(x0+x1)/2-w/2,y:(y0+y1)/2-z.cy/s,w,h},t0=performance.now(),d=cameraDelay(ms,SIM.speed,reducedMotion());
   let resolveDone:()=>void=()=>{};
   const done=new Promise<void>(r=>resolveDone=r);
   stopCam();
@@ -657,12 +652,12 @@ const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",
   return `<div class="vs-card ${kind}${id!==null?" locked":""}${kind==="def"&&pending?" pending":""}${res?(win?" win":" lose"):""}" id="vs-${kind}"><div class="vs-role">${role}</div>`+
    `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?(idle?"Per sortejar":""):nm(lab(id))}</b></div></div>`+
    `<div class="vs-chips">${e?`${fmt(e.pop)} hab. · ${e.m.size} ${UL().ab}`:""}</div>`+
-   `<div class="vs-dice">${dice}</div>`+(rolls.length&&e?`<div class="vs-sum"><span class="f">${sum} <small>· ${m.toFixed(1)}</small></span><span class="r">${(sum*m).toFixed(1)}</span></div>`:"")+`</div>`};
+   `<div class="vs-dice">${dice}</div>`+(rolls.length&&e?`<div class="vs-sum"><span class="r">${(sum*m).toFixed(1)}</span><span class="f">${sum} × ${m.toFixed(1)}</span></div>`:"")+`</div>`};
  const tot=(id:number|null,r:number[])=>id===null||!G.E.get(id)?0:r.reduce((u,v)=>u+v,0)*empMult(G.E.get(id)!);
  const ta=tot(a,ra),tb=tot(d,rb),any=ta>0||tb>0,fa=any?Math.max(ta,.5):1,fd=any?Math.max(tb,.5):1,pa=any?barPrev[0]:fa,pd=any?barPrev[1]:fd;
  barPrev=any?[fa,fd]:[1,1];   // sin tiradas = barra neutra y reinicio para la siguiente batalla
  const bar=`<div class="vs-bar${any?"":" idle"}${res?" res-"+res:""}${pa===fa&&pd===fd?" still":""}"><i class="a" style="flex-grow:${fa};--f:${pa}"></i><i class="d" style="flex-grow:${fd};--f:${pd}"></i></div>`;
- return `<div class="versus">${card(a,ra,"atk","Atacant",res==="a")}<div class="vs-mid">VS</div>${card(d,rb,"def","Defensor",res==="d")}${bar}</div>`};
+  return `<div class="versus"><div class="vs-side atk">${card(a,ra,"atk","",res==="a")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${card(d,rb,"def","",res==="d")}</div>${bar}</div>`};
 /** Ruleta del nombre: cada paso del sorteo desliza un nombre nuevo; el último se "fija" con rebote. */
 function slot(kind:"atk"|"def",id:number,last:boolean){
  const r=document.querySelector(`#vs-${kind} .reel`) as HTMLElement|null,b=r?.firstElementChild as HTMLElement|null;if(!r||!b)return;
