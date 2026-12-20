@@ -383,26 +383,19 @@ html body.tiktok.playing #hd{top:calc(var(--tt-top) * 1% + var(--hud-y))}
    Salida: descenso + escala. Resultado: anillo expansivo, pop de la regla y desaturado en CRUZ.
    Colores: --win / --loss / --ac (dorado). Reducción de movimiento: todo estático al final del fichero.
    ===================================================================== */
-#doble-popup{--u:1cqw;position:absolute;inset:0;z-index:7;pointer-events:none;
-  transition:opacity var(--t) var(--ease),visibility 0s}
+#doble-popup{--u:1cqw;position:relative;width:100%;z-index:7;pointer-events:auto;
+  transition:opacity var(--t) var(--ease)}
 #doble-popup.hidden{opacity:0;visibility:hidden;transition:opacity .3s var(--ease) .12s,visibility 0s linear .44s}
 
-.popup-backdrop{position:absolute;inset:0;
-  background:linear-gradient(to top,rgba(4,6,12,.92) 0%,rgba(4,6,12,.62) 34%,transparent 62%)}
-.popup-stage{position:absolute;display:flex;align-items:flex-end;justify-content:center;
-  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
-  top:calc(var(--tt-top) * 1% + var(--safe-t) + 58px);bottom:calc(var(--tt-bottom) * 1% + 10px)}
-body.tiktok .popup-stage{top:calc(var(--tt-top) * 1% + 58px)}
-body.tiktok .popup-stage>*{zoom:var(--tt-scale)}
-body:not(.tiktok) .popup-stage{left:var(--ml);right:var(--mr);bottom:var(--pnb)}
+/* Sin backdrop ni stage: la conquista doble fluye dentro de #pn, no cubre pantalla completa */
+.popup-backdrop{display:none}
+.popup-stage{display:none}
 
-.popup-card{--cs:clamp(64px,19cqw,88px);position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
-  gap:calc(var(--u) * 2.2);width:min(100%,300px);padding:calc(var(--u) * 3.4) calc(var(--u) * 4) calc(var(--u) * 3.6);overflow:hidden;
+.popup-card{--cs:clamp(48px,12cqw,72px);position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:calc(var(--u) * 1.5);width:100%;max-width:none;padding:calc(var(--u) * 2) calc(var(--u) * 1.5);overflow:visible;
   border-radius:var(--rd);border:var(--bw) solid color-mix(in srgb,var(--ac) 55%,transparent);
-  background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--ac) 26%,transparent),transparent 70%),
-    linear-gradient(170deg,rgba(28,36,56,.94),rgba(10,14,24,.96));
-  box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 44px -12px var(--ac);
-  transition:box-shadow .4s,border-color .4s,filter .7s var(--ease)}
+  background:linear-gradient(170deg,rgba(28,36,56,.94),rgba(10,14,24,.96));
+  box-shadow:0 22px 50px rgba(0,0,0,.6);transition:box-shadow .4s,border-color .4s,filter .7s var(--ease)}
 .res-cara .popup-card{border-color:var(--win);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 52px -6px var(--win)}
 .res-cruz .popup-card{border-color:var(--loss);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 44px -10px var(--loss);filter:saturate(.35) brightness(.88)}
 
