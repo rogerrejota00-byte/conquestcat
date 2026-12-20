@@ -63,7 +63,7 @@ html body #pn:empty{display:none}
 html body.playing #pn:not(:has(.versus)){padding:0;box-shadow:none;
   -webkit-backdrop-filter:none;backdrop-filter:none;text-align:center;align-items:center}
 
-html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:100%;padding-bottom:10px;overflow:visible;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;
+html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:calc(100% - 16px);margin:8px;padding-bottom:10px;overflow:visible;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;
   background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 html body #pn .versus::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;pointer-events:none;z-index:2;
   background:linear-gradient(transparent,rgba(255,255,255,.4) 30%,rgba(255,255,255,.4) 70%,transparent)}
@@ -641,3 +641,35 @@ html body #pn .vs-side .vs-card{
   width:auto;max-width:90%;align-self:center}
 html body #pn .vs-side .reel{
   max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Contorno fijo de #pn: mismo borde en todos los estados (duelo, conquista doble, clasificación, fin de partida).
+   clip-path recorta de forma estable durante animaciones de escala de los hijos (dados, tarjetas, moneda). */
+html body #pn,
+html body.playing #pn:not(:has(.versus)){
+  border:1px solid #fff;
+  border-radius:14px;
+  clip-path: inset(0 round 14px);
+  box-shadow:none;
+  contain: layout style paint;
+  overflow:visible;
+}
+
+/* Senyera: position:absolute dentro de #pn, pegada al borde superior.
+   Los .vs-side llevan margen de 8px para que dados/tarjetas escalados nunca
+   rocen el borde de #pn y disparen recálculos de antialiasing del clip-path. */
+html body #pn::before{
+  content:"";
+  position:absolute;
+  top:0;left:0;right:0;height:5px;
+  border-radius:0;
+  background:linear-gradient(to right,#fcc419 0 11.11%,#da121a 11.11% 22.22%,#fcc419 22.22% 33.33%,#da121a 33.33% 44.44%,#fcc419 44.44% 55.55%,#da121a 55.55% 66.66%,#fcc419 66.66% 77.77%,#da121a 77.77% 88.88%,#fcc419 88.88% 100%);
+  z-index:3;
+  pointer-events:none;
+}
+
+/* Animación de entrada/salida del panel: solo opacidad, sin transform.
+   Evita la capa propia del navegador y el salto del borde al terminar. */
+@keyframes pn-fade{from{opacity:0}to{opacity:1}}
+@keyframes pn-fade-out{to{opacity:0}}
+html body #pn.enter{animation:pn-fade var(--t) var(--ease)}
+html body #pn.leave{animation:pn-fade-out var(--t) var(--ease) forwards}
