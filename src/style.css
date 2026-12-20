@@ -130,35 +130,7 @@ button.g{background:var(--surf);color:var(--tx);box-shadow:inset 0 0 0 1px var(-
 #menu summary{cursor:pointer}
 #note p{margin:8px 0;color:var(--mu)}
 
-/* ---------- 6. Conquista doble ---------- */
-/* El popup vive DENTRO del lienzo (#frame): así sale en la grabación y respeta los márgenes de TikTok.
-   main.ts lo crea (ensureDoblePopup). Estructura: .popup-backdrop + .popup-stage > .popup-card */
-#doble-popup{--u:1cqw;position:absolute;inset:0;z-index:7;pointer-events:none}
-#doble-popup.hidden{display:none}
-.popup-backdrop{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 45%,rgba(8,12,22,.55),rgba(4,6,12,.86));
-  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dp-fade .3s ease-out}
-.popup-stage{position:absolute;display:flex;align-items:center;justify-content:center;
-  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
-  top:calc(var(--tt-top) * 1% + var(--safe-t) + 58px);bottom:calc(var(--tt-bottom) * 1% + 10px)}
-body.tiktok .popup-stage{top:calc(var(--tt-top) * 1% + 58px)}
-body.tiktok .popup-stage>*{zoom:var(--tt-scale)}
-.popup-card{--cs:clamp(84px,25cqw,124px);position:relative;width:min(100%,320px);padding:calc(var(--u) * 3.6) calc(var(--u) * 4) calc(var(--u) * 3.6);
-  text-align:center;border-radius:calc(var(--u) * 6);overflow:hidden;
-  border:1.5px solid color-mix(in srgb,var(--ac) 55%,transparent);
-  background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--ac) 26%,transparent),transparent 70%),
-    linear-gradient(170deg,rgba(28,36,56,.94),rgba(10,14,24,.96));
-  box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 44px -12px var(--ac);transition:box-shadow .4s,border-color .4s;
-  animation:dp-in .45s cubic-bezier(.2,.9,.3,1)}
-.res-cara .popup-card{border-color:var(--ok);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 52px -6px var(--ok)}
-.res-cruz .popup-card{border-color:var(--ko);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 52px -6px var(--ko)}
-.dc-badge{display:inline-block;padding:3px 12px;border-radius:99px;font-size:clamp(10px,3cqw,13px);font-weight:900;letter-spacing:.16em;
-  text-transform:uppercase;color:#10131c;background:linear-gradient(180deg,#ffd84a,var(--ac));box-shadow:0 0 18px -2px var(--ac)}
-.dc-who{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:calc(var(--u) * 2.4);min-width:0}
-.dc-emb{flex:none;width:clamp(26px,8cqw,38px);height:clamp(26px,8cqw,38px);object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
-.dc-who b{min-width:0;font-size:clamp(15px,4.8cqw,21px);font-weight:800;line-height:1.15;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;
-  -webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:break-word}
-.dc-sub{margin-top:4px;font-size:clamp(10.5px,3cqw,13px);color:var(--mu)}
-.dc-sub b{color:var(--ok)}
+
 
 /* moneda: lanzamiento (sube y baja), giro 3D, sombra que respira y rayos de luz detrás */
 .coin-wrapper{position:relative;margin:calc(var(--u) * 4.5) 0 calc(var(--u) * 2);height:calc(var(--cs) + 22px)}
@@ -308,42 +280,6 @@ g.burst path.contact{animation:ct-burst .4s ease-out forwards}
 @keyframes ct-burst{0%{stroke-opacity:.7}100%{stroke-opacity:0}}
 
 
-/* ---------- Conquesta doble v2: banner compacto abajo, mapa visible y veïns candidats ---------- */
-.popup-backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;
-  background:linear-gradient(to top,rgba(4,6,12,.92) 0%,rgba(4,6,12,.62) 34%,transparent 62%)}
-.popup-stage{align-items:flex-end}
-.popup-card{--cs:clamp(60px,18cqw,84px);width:min(100%,370px);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
-  column-gap:calc(var(--u) * 3.5);padding:calc(var(--u) * 3.2) calc(var(--u) * 3.8);text-align:left;border-radius:calc(var(--u) * 5);
-  border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);
-  transition:border-color .35s,box-shadow .35s}
-.doble-hud{position:relative;display:flex;justify-content:center;width:100%;transition:opacity .35s ease,transform .35s ease}
-#doble-popup.doble-hud .popup-card{--cs:clamp(64px,16cqw,82px);display:flex!important;flex-direction:column;align-items:center;align-self:flex-start;text-align:center;
-  width:fit-content;max-width:min(92vw,260px);height:fit-content!important;min-height:0!important;padding:10px 14px!important;gap:calc(var(--u) * 1.6)}
-#doble-popup.doble-hud .dc-coin .coin-wrapper{height:var(--cs)!important;margin:0!important}
-#doble-popup.doble-hud .dc-target{display:flex;flex-direction:column;align-items:center;flex:none!important;gap:2px;margin:0!important;padding:0!important;min-height:0!important;height:auto!important}
-.doble-hud .dc-target:empty{display:none}
-.dc-fixed{line-height:1.25}
-.dc-slot{display:block;min-height:1.3em;overflow:hidden;color:var(--ac)}
-.dc-slot-in{animation:dc-slide .11s ease-out}
-.dc-slot-lock{animation:dp-res .35s cubic-bezier(.2,.9,.3,1)}
-@keyframes dc-slide{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:none}}
-.doble-hud.hidden{opacity:0;transform:translateY(6px);pointer-events:none}
-.res-cara .popup-card{border-color:rgba(53,208,127,.55);box-shadow:0 16px 44px rgba(0,0,0,.55),0 0 28px rgba(53,208,127,.22),inset 0 1px 0 rgba(255,255,255,.18)}
-.res-cruz .popup-card{border-color:rgba(232,50,60,.45);box-shadow:0 16px 44px rgba(0,0,0,.55),0 0 24px rgba(232,50,60,.16),inset 0 1px 0 rgba(255,255,255,.12)}
-.dc-coin{width:calc(var(--cs) * 1.2)}
-.dc-coin .coin-wrapper{margin:0;height:calc(var(--cs) + 16px)}
-.dc-info{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u) * 1.3)}
-.dc-info .dc-who{margin:0;justify-content:flex-start;width:100%}
-.dc-rules{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:clamp(10px,2.9cqw,12.5px);color:var(--mu)}
-.dc-rules span{padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.08);white-space:nowrap;transition:background .3s,opacity .3s,color .3s}
-.dc-rules b{margin-right:.45em;font-weight:900}
-.dc-rules .r-ok b{color:var(--ok)}.dc-rules .r-ko b{color:var(--ko)}
-.res-cara .dc-rules .r-ok{background:var(--ok);color:#06210f}.res-cara .dc-rules .r-ok b{color:#06210f}
-.res-cruz .dc-rules .r-ko{background:var(--ko);color:#fff}.res-cruz .dc-rules .r-ko b{color:#fff}
-.res-cara .dc-rules .r-ko,.res-cruz .dc-rules .r-ok{opacity:.3}
-.dc-info .coin-resultado{height:1.15em;font-size:clamp(17px,5.6cqw,24px);line-height:1.15;text-align:left;letter-spacing:.06em}
-.dc-target{min-height:1.4em;max-width:100%;font-size:clamp(11px,3.3cqw,14px);color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-target b{color:#fff;font-weight:800}
 /* vecinos conquistables: parpadean en dorado; la ruleta los ilumina de uno en uno y se fija en el elegido */
 path.cand{stroke:#fcc419!important;stroke-width:2.6px!important;animation:cand-pulse .9s ease-in-out infinite alternate}
 path.cand-hot{stroke:#fff!important;stroke-width:4px!important;animation:none;filter:brightness(1.7) drop-shadow(0 0 8px #fff)!important}
@@ -363,10 +299,6 @@ path.cand-final{stroke:#fff!important;stroke-width:4px!important;animation:none;
 .libre-confirm-btn{position:relative;animation:libre-confirm-pulse 2s ease-in-out infinite;background:linear-gradient(180deg,#ffd84a,var(--ac))!important;color:#10131c!important;font-weight:800!important;letter-spacing:.06em;box-shadow:0 0 0 0 rgba(252,196,25,0.7);transform:scale(1)}
 .libre-confirm-btn:active{animation:none;transform:scale(.97)}
 
-/* ajustes del banner de conquesta doble */
-.dc-info .dc-badge{white-space:nowrap;letter-spacing:.1em;font-size:clamp(9px,2.7cqw,11.5px);padding:3px 10px}
-.dc-target{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;line-height:1.25}
-   /* la barra de estado no se solapa con el banner */
 
 /* ---------- HUD + panel = UN SOLO BLOQUE ----------
    La barra «imperis · episodi · batalla» queda pegada al panel (encima, sin hueco) y comparte su ancho.

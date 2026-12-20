@@ -745,13 +745,13 @@ function frameAsync(ids: number[], ms = 650): Promise<void> {
  * El popup se oculta antes de retornar.
  * Retorna la info de la conquista doble si salió cara y se pudo conquistar, o null en caso contrario.
  */
-/** Crea (una vez) el popup de la moneda DENTRO del lienzo, para que salga en la grabación de TikTok y respete sus márgenes. */
+/** Crea (una vez) la conquista doble DENTRO de #pn, para que fluya como contenido del panel, no como overlay. */
 function ensureDoblePopup(): HTMLElement {
   let p = document.getElementById('doble-popup');
-  if (p && p.dataset.v === '8' && p.parentElement?.id === 'pn') return p;
+  if (p && p.dataset.v === '9' && p.parentElement?.id === 'pn') return p;
   p?.remove();
   p = document.createElement('div');
-  p.id = 'doble-popup'; p.className = 'doble-hud hidden'; p.dataset.v = '8';
+  p.id = 'doble-popup'; p.className = 'dc-pn hidden'; p.dataset.v = '9';
   p.innerHTML = `<div class="popup-card">
     <div class="dc-badge">🪙 CONQUESTA DOBLE</div>
     <div class="dc-coin"><div class="coin-wrapper"><div class="coin-toss"><div class="coin" id="doble-coin">
@@ -862,22 +862,17 @@ const mine = [...G.E.get(winner)!.m];
   const defMunis = [...new Set(neighborMunis(winner))];
 
 msg('');
-  clearTimeout(pnT);
-  setBattleFocus(pack ? { atk: winner, munis: defMunis, outline: true } : { atk: winner, cands, outline: true });
-  if (pack) {
-    $("#pn").innerHTML = "";
-    $("#pn").classList.remove("leave", "enter");
-    clearTimeout(pnT);
-  } else {
-    if (!reducedMotion()) await new Promise(res => setTimeout(res, 280));
-    $("#pn").innerHTML = "";
-    $("#pn").classList.remove("leave", "enter");
-    await frameAsync([...mine, ...border], 650);
-  }
-  if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
-
-  const popup = ensureDoblePopup();
-  const coin = document.getElementById('doble-coin')!;
+clearTimeout(pnT);
+setBattleFocus(pack ? { atk: winner, munis: defMunis, outline: true } : { atk: winner, cands, outline: true });
+if (!pack && !reducedMotion()) await new Promise(res => setTimeout(res, 280));
+if (tok !== SIM.tok) { clearCand(); return null; }
+const pn = $("#pn");
+pn.classList.remove("leave", "enter");
+pn.innerHTML = "";
+const popup = ensureDoblePopup();
+if (!pack) await frameAsync([...mine, ...border], 650);
+if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
+const coin = document.getElementById('doble-coin')!;
   const tgt = document.getElementById('doble-target')!;
   const src = embUrl(winner);
   const im = document.getElementById('doble-face') as HTMLImageElement;
