@@ -118,7 +118,7 @@ function fit(){const[a,b]=sz();vb.h=vb.w*b/a;setVB()}
 let ext:{x:number;y:number;w:number;h:number}|null=null;
 function extent(){if(!ext){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<N;i++){const r=bb(i);x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.width);y1=Math.max(y1,r.y+r.height)}ext={x:x0,y:y0,w:x1-x0,h:y1-y0}}return ext}
 /** Zona de referencia del encuadre (el recuadro): del margen seguro superior al inicio del panel. El SVG ocupa todo el lienzo. */
-function zone(){const b=sz()[1],top=TT.on?b*TT.top/100:(parseFloat(getComputedStyle($("#frame")).paddingTop)||0)+(document.body.classList.contains("playing")?8:0),bot=b*(TT.on?TT.split:50)/100,h=Math.max(60,bot-top);return{top,bot,h,cy:(top+bot)/2}}
+function zone(){const b=sz()[1],top=TT.on?b*TT.top/100:(parseFloat(getComputedStyle($("#frame")).paddingTop)||0)+(document.body.classList.contains("playing")?8:0),bot=b*(TT.on?(TT.split - TT.pnY):50)/100,h=Math.max(60,bot-top);return{top,bot,h,cy:(top+bot)/2}}
 function insets(){const z=zone();return{t:z.top,b:6}}
 /** Mapa entero, de lado a lado del lienzo (2 % de aire), centrado en el hueco libre. */
 const FULL_K=.911;   // factor de aire del mapa entero (menor = más grande)
@@ -211,11 +211,11 @@ function showMenu(){setNext(false);closeRank();idleView=true;useUnits("m");syncC
  document.body.classList.remove("playing","sim");$("#menu").style.display="block";fitAll()}
 function hideMenu(sim:boolean){idleView=false;lastIds=[];document.body.classList.add("playing");document.body.classList.toggle("sim",sim);$("#menu").style.display="none"}
 /* ---------- Ajustes TikTok: márgenes de seguridad, tamaño y posición del panel ---------- */
-interface TTCfg{on:boolean;top:number;bottom:number;left:number;right:number;scale:number;pos:"bottom"|"top";hud:boolean;nav:boolean;guide:boolean;seen:boolean;split:number;hudY:number;cardsY:number;kEmb:number;kName:number;kChip:number;kDie:number;kSum:number;kGap:number}
+interface TTCfg{on:boolean;top:number;bottom:number;left:number;right:number;scale:number;pos:"bottom"|"top";hud:boolean;nav:boolean;guide:boolean;seen:boolean;split:number;hudY:number;cardsY:number;pnX:number;pnY:number;kEmb:number;kName:number;kChip:number;kDie:number;kSum:number;kGap:number}
 const TT_PRESETS:Record<string,Partial<TTCfg>>={
  std:{top:9,bottom:12,left:3,right:14,scale:100,pos:"bottom"},      // mapa 50 % arriba · panel 50 % abajo · 12 % libre para cuenta y descripción · botones 14 % dcha.
  big:{top:8,bottom:11,left:2,right:13,scale:92,pos:"bottom"}};       // tarjetas algo más pequeñas
-const TT_DEF:TTCfg={on:false,top:9,bottom:12,left:3,right:14,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:0,cardsY:0,kEmb:100,kName:100,kChip:100,kDie:100,kSum:100,kGap:100};
+const TT_DEF:TTCfg={on:false,top:9,bottom:12,left:6,right:14,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:0,cardsY:-3,pnX:0,pnY:0,kEmb:100,kName:100,kChip:100,kDie:100,kSum:100,kGap:100};
 /** Herramientas de desarrollo (TikTok, episodio inicial…): solo con `vite dev` o VITE_DEV_TOOLS=true. En el build público quedan desactivadas. */
 const DEV_TOOLS:boolean=import.meta.env.DEV||import.meta.env.VITE_DEV_TOOLS==="true";
 if(!DEV_TOOLS)document.querySelectorAll<HTMLElement>("[data-dev]").forEach(e=>e.style.display="none");
@@ -234,7 +234,7 @@ function applyTT(){
  b.classList.toggle("tt-nohud",TT.on&&!TT.hud);b.classList.toggle("tt-nonav",TT.on&&!TT.nav);b.classList.toggle("tt-guide",TT.on&&TT.guide);
  (["top","bottom","left","right"] as const).forEach(k=>st.setProperty("--tt-"+k,String(TT.on?TT[k]:0)));st.setProperty("--tt-scale",String(TT.on?TT.scale/100:1));   // fuera del modo TikTok no hay márgenes de seguridad
  {const on=TT.on,k=(v:number)=>String(on?v/100:1);   // ajustes de posición/tamaño de componentes (solo en modo TikTok)
-  st.setProperty("--split",(on?TT.split:50)+"%");st.setProperty("--hud-y",(on?TT.hudY:0)+"%");st.setProperty("--cards-y",(on?TT.cardsY:0)+"%");
+  st.setProperty("--split",(on?TT.split:50)+"%");st.setProperty("--hud-y",(on?TT.hudY:0)+"%");st.setProperty("--cards-y",(on?TT.cardsY:0)+"%");st.setProperty("--pn-x",(on?TT.pnX:0)+"%");st.setProperty("--pn-y",(on?TT.pnY:0)+"%");
   st.setProperty("--k-emb",k(TT.kEmb));st.setProperty("--k-name",k(TT.kName));st.setProperty("--k-chip",k(TT.kChip));
   st.setProperty("--k-die",k(TT.kDie));st.setProperty("--k-sum",k(TT.kSum));st.setProperty("--k-gap",k(TT.kGap))}
  ttEl.querySelectorAll<HTMLInputElement|HTMLSelectElement>("[data-k]").forEach(el=>{const k=el.dataset.k as keyof TTCfg;
@@ -243,7 +243,7 @@ function applyTT(){
  if(booted)refit();
  if(DEV_TOOLS)try{localStorage.setItem("cc_tt",JSON.stringify(TT))}catch(e){}}
 let ttPrev=false;
-const demoCards=()=>{const c=(k:string,r:string,n:string,v:number[],w:string)=>`<div class="vs-card ${k} locked${w}"><div class="vs-role">${r}</div><div class="vs-name"><div class="reel locked"><b style="font-size:${nameFs(n)}">${n}</b></div></div><div class="vs-chips">1.560 hab. · 1 mun.</div><div class="vs-dice">${v.map(x=>`<span class="die">${dieFace(x)}</span>`).join("")}</div><div class="vs-sum"><span class="f">${v.reduce((a,b)=>a+b,0)} <small>· 1.0</small></span><span class="r">${v.reduce((a,b)=>a+b,0)}.0</span></div></div>`;
+const demoCards=()=>{const c=(k:string,r:string,n:string,v:number[],w:string)=>`<div class="vs-card ${k} locked${w}"><div class="vs-role">${r}</div><div class="vs-name"><div class="reel locked"><b style="font-size:${nameFs(n)}">${n}</b></div></div><div class="vs-chips">1.560 hab. · 1 mun.</div><div class="vs-dice">${v.map(x=>`<span class="die">${dieFace(x)}</span>`).join("")}</div><div class="vs-sum"><span class="f">${v.join("+")} x 1.0</span><span class="r">${v.reduce((a,b)=>a+b,0)}.0</span></div></div>`;
   return `<div class="versus"><div class="vs-side atk">${c("atk","","Vilamòs",[4,2,6],"")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${c("def","","Sant Pau de Segúries",[5,6,3]," win")}</div></div><button class="g" disabled>⏭ Següent batalla</button>`};
 /** Abre/cierra el panel. Si no hay partida, enseña una vista previa con datos de ejemplo para ajustar con el mapa real detrás. */
 function ttOpen(open:boolean){
@@ -323,10 +323,28 @@ const rng=(a:number)=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t
 const fmt=(n:number)=>n.toLocaleString("ca-ES");
 let pnT=0;
 let rerollSide:{atk:boolean;def:boolean}={atk:false,def:false};
+/** Actualiza el panel en sitio: reutiliza los nodos existentes (misma identidad y listeners) y solo sustituye los que cambian de etiqueta o desaparecen. */
+const morph=(dst:Element,src:Element)=>{
+  const ds=dst.childNodes,ss=src.childNodes,n=Math.max(ds.length,ss.length);
+  for(let i=0;i<n;i++){
+    const d=ds[i],s=ss[i];
+    if(!s){if(d)d.remove();continue}
+    if(!d){dst.appendChild(s.cloneNode(true));continue}
+    if(d.nodeType!==s.nodeType||(d.nodeType===1&&(d as Element).tagName!==(s as Element).tagName)){dst.replaceChild(s.cloneNode(true),d);continue}
+    if(d.nodeType===3){d.nodeValue=s.nodeValue;continue}
+    if(d.nodeType===1){
+      const de=d as Element,se=s as Element;
+      for(const a of Array.from(de.attributes))if(!se.hasAttribute(a.name))de.removeAttribute(a.name);
+      for(const a of Array.from(se.attributes))if(de.getAttribute(a.name)!==a.value)de.setAttribute(a.name,a.value);
+      morph(de,se);
+    }
+  }
+};
 /** Panel con entrada/salida suaves (misma duración y curva que la barra): solo anima al pasar de vacío a lleno o al revés, no en cada tirada. */
 const msg=(h:string,noAnim=false)=>{const pn=$("#pn"),had=pn.childElementCount>0;
   if(!h){if(!had||pn.classList.contains("leave"))return;if(reducedMotion()){pn.innerHTML="";return}pn.classList.add("leave");pnT=window.setTimeout(()=>{pn.classList.remove("leave");pn.innerHTML=""},280);return}
-  clearTimeout(pnT);const wasLeaving=pn.classList.contains("leave");pn.classList.remove("leave");pn.innerHTML=h;
+  clearTimeout(pnT);const wasLeaving=pn.classList.contains("leave");pn.classList.remove("leave");
+  if(had&&!wasLeaving){const next=document.createElement("div");next.innerHTML=h;morph(pn,next)}else pn.innerHTML=h;
   if(noAnim)pn.querySelectorAll<HTMLElement>(".vs-card,.vs-card .vs-emb").forEach(el=>{el.style.animation="none"});
   if(!had||wasLeaving){pn.classList.remove("enter");void pn.offsetWidth;pn.classList.add("enter")}};
 let G!:Game;
@@ -652,7 +670,7 @@ const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",
   return `<div class="vs-card ${kind}${id!==null?" locked":""}${kind==="def"&&pending?" pending":""}${res?(win?" win":" lose"):""}" id="vs-${kind}"><div class="vs-role">${role}</div>`+
    `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?(idle?"Per sortejar":""):nm(lab(id))}</b></div></div>`+
    `<div class="vs-chips">${e?`${fmt(e.pop)} hab. · ${e.m.size} ${UL().ab}`:""}</div>`+
-   `<div class="vs-dice">${dice}</div>`+(rolls.length&&e?`<div class="vs-sum"><span class="r">${(sum*m).toFixed(1)}</span><span class="f">${sum} × ${m.toFixed(1)}</span></div>`:"")+`</div>`};
+   `<div class="vs-dice">${dice}</div>`+(rolls.length&&e?`<div class="vs-sum"><span class="r">${(sum*m).toFixed(1)}</span><span class="f">${rolls.filter(Boolean).join("+")} x ${m.toFixed(1)}</span></div>`:"")+`</div>`};
  const tot=(id:number|null,r:number[])=>id===null||!G.E.get(id)?0:r.reduce((u,v)=>u+v,0)*empMult(G.E.get(id)!);
  const ta=tot(a,ra),tb=tot(d,rb),any=ta>0||tb>0,fa=any?Math.max(ta,.5):1,fd=any?Math.max(tb,.5):1,pa=any?barPrev[0]:fa,pd=any?barPrev[1]:fd;
  barPrev=any?[fa,fd]:[1,1];   // sin tiradas = barra neutra y reinicio para la siguiente batalla
@@ -1360,7 +1378,7 @@ function fin(){if(libreGuard())return;sfx.final();closeRank();G.over=1;clearBatt
  msg((G.last||"")+`<div class="vs-end"><b>🏆 ${G.E.size>1?"Major imperi:":"Conquesta "+c+"!"} ${M[t[0]][0]}</b><br>${G.txt.split("\n")[1]}<br><button id="sh">📤 Comparteix</button><button id="again">🔄 Una altra vegada</button><button class="g" id="mn">🏠 Menú</button></div>`,lastWasDouble)}
 fitAll();msg("");booted=true;
 /* Altura de los controles ? CSS (centra el lienzo TikTok en la pantalla) */
-if(typeof ResizeObserver!=="undefined"){const ctl=$("#ctl"),setH=()=>document.documentElement.style.setProperty("--ctl-h",Math.round(ctl.getBoundingClientRect().height)+"px");new ResizeObserver(setH).observe(ctl);setH()}
+if(typeof ResizeObserver!=="undefined"){const ctl=$("#ctl");let lastCtlH=-1;const setH=()=>{const h=Math.round(ctl.getBoundingClientRect().height);if(h===lastCtlH)return;lastCtlH=h;document.documentElement.style.setProperty("--ctl-h",h+"px")};new ResizeObserver(setH).observe(ctl);setH()}
 /* Modo TikTok: sin botón «Siguiente batalla»; un toque corto sobre el lienzo avanza (los arrastres de cámara no cuentan) */
 {const fr=$("#frame");let dn:{x:number,y:number,t:number}|null=null;
  fr.addEventListener("pointerdown",e=>{dn={x:e.clientX,y:e.clientY,t:performance.now()}},true);
@@ -1370,8 +1388,25 @@ if(typeof ResizeObserver!=="undefined"){const ctl=$("#ctl"),setH=()=>document.do
   if((e.target as HTMLElement).closest("button"))return;
   loop()},true)}
 
-if(typeof ResizeObserver!=="undefined"){let _pn=0;new ResizeObserver(()=>{const h=$("#pn").getBoundingClientRect().height;$("#frame").style.setProperty("--pn-h",Math.round(h)+"px");   // alto del panel → lo usa el degradado de style.css
-  if(!booted)return;if(Math.abs(h-_pn)<4)return;_pn=h;refit()}).observe($("#pn"))}
+if (typeof ResizeObserver !== "undefined") {
+  const pnEl = $("#pn"), frameEl = $("#frame");
+  let lastPnH = -1, lastRefitH = 0, raf = 0;
+  new ResizeObserver(() => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const h = pnEl.offsetHeight;                 // alto de layout, sin transforms
+      if (h !== lastPnH) {                          // --pn-h solo si cambia de verdad
+        lastPnH = h;
+        frameEl.style.setProperty("--pn-h", h + "px");
+      }
+      if (!booted || h === 0) return;               // #pn vacío (display:none) NO es un cambio de layout
+      if (Math.abs(h - lastRefitH) < 4) return;     // al volver al mismo alto, no se reencuadra
+      lastRefitH = h;
+      refit();
+    });
+  }).observe(pnEl);
+}
+
 
 
 

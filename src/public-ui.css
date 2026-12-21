@@ -49,10 +49,8 @@ html body.playing #hd b{color:var(--tx);font-weight:700}
 html body.playing #hd::after{content:none}
 
 /* ---------- Tarjetas: ocupan el hueco entre el HUD y el borde inferior (o el dock) ---------- */
-html body #pn{left:var(--ml);right:var(--mr);margin:0;width:auto;top:calc(var(--split) + 30px + var(--cards-y));bottom:calc(var(--pnb) - var(--cards-y));
-  border:1px solid #ffffff;border-radius:14px;overflow:hidden;
-  background-origin:padding-box;background-clip:padding-box;
-  background:
+html body #pn{left:var(--ml);right:var(--mr);margin:0;width:auto;top:calc(var(--split) + 30px + var(--cards-y));bottom:calc(var(--pnb) - var(--cards-y));transform:translate(var(--pn-x), var(--pn-y));
+  background:linear-gradient(180deg, rgba(18,28,50,.96) 0%, rgba(8,13,24,.98) 100%),
     url(/icons/espada.jpeg) 10px 0 / 28px 28px no-repeat,
     url(/icons/escudo.jpeg) calc(100% - 10px) 0 / 28px 28px no-repeat;
   display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;
@@ -65,11 +63,11 @@ html body.playing #pn:not(:has(.versus)){padding:0;box-shadow:none;
 
 html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:calc(100% - 16px);margin:8px;padding-bottom:10px;overflow:visible;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;
   background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-html body #pn .versus::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;pointer-events:none;z-index:2;
-  background:linear-gradient(transparent,rgba(255,255,255,.4) 30%,rgba(255,255,255,.4) 70%,transparent)}
 html body #pn .vs-side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
 html body #pn .versus > .vs-mid{position:absolute;top:45px;left:50%;transform:translateX(-50%);width:80px;height:80px;margin:0;z-index:3;
   background:none;border:none;box-shadow:none;border-radius:0;object-fit:contain;display:block}
+html body #pn .versus::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;pointer-events:none;z-index:2;
+  background:linear-gradient(transparent,rgba(255,255,255,.4) 30%,rgba(255,255,255,.4) 70%,transparent)}
 
 /* Cada tarjeta es una rejilla:  rol / escudo + nombre / hab. · mun. / [dados en vertical | resultado]
    Tamaños: salen del alto Y del ancho del hueco × el multiplicador de los ajustes (--k-*). */
@@ -156,6 +154,15 @@ body:not(.tiktok) #redo{flex:1 1 100%;order:-1}
 @media (min-width:560px){body:not(.tiktok) #nx{flex:1 1 auto}}
 @media (prefers-reduced-motion:reduce){body:not(.tiktok) #nx{animation:none}}
 
+/* Dock estrecho: reserva la altura de la fila doble (y la triple a <=247px)
+   para que --pnb y el borde inferior de #pn no cambien al envolver #simnav. */
+@media (max-width:247px){
+  body.sim:not(.tiktok) #ctl{min-height:185px}
+}
+@media (min-width:248px) and (max-width:520px){
+  body.sim:not(.tiktok) #ctl{min-height:152px}
+}
+
 /* ---------- Panel «Ajustos TikTok»: en pantallas anchas va a un lado para no tapar el duelo mientras se ajusta ---------- */
 @media (min-width:900px){html body #ttcfg{left:auto;right:0;bottom:auto;top:0;transform:none;width:360px;max-height:100dvh;border-radius:0 0 0 14px}}
 
@@ -239,7 +246,7 @@ html body.playing #hd{top:calc(var(--tt-top) * 1% + var(--safe-t) + 6px + var(--
 html body.playing #hd b{color:var(--gold);font-weight:800}
 html body.playing #hd #h2::before{color:var(--gold)}
 /* tarjetas más arriba (el HUD ya no está bajo la senyera) */
-html body #pn{top:calc(var(--split) + 14px + var(--cards-y))}
+html body #pn::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;z-index:2;border-radius:14px 14px 0 0;}
 
 /* hab. · mun. pegados al nombre; el nombre ocupa solo las líneas que necesita */
 html body #pn .vs-name{min-height:calc(var(--emb) + var(--reel-fs) * 1.2)}
@@ -640,13 +647,13 @@ html body .versus > .vs-mid{
 html body #pn .vs-side .vs-card{
   width:auto;max-width:90%;align-self:center}
 html body #pn .vs-side .reel{
-  max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Contorno fijo de #pn: mismo borde en todos los estados (duelo, conquista doble, clasificación, fin de partida).
    clip-path recorta de forma estable durante animaciones de escala de los hijos (dados, tarjetas, moneda). */
 html body #pn,
 html body.playing #pn:not(:has(.versus)){
-  border:1px solid #fff;
+  border:1px solid #2c4a7c;
   border-radius:14px;
   clip-path: inset(0 round 14px);
   box-shadow:none;
@@ -667,9 +674,48 @@ html body #pn::before{
   pointer-events:none;
 }
 
-/* Animación de entrada/salida del panel: solo opacidad, sin transform.
-   Evita la capa propia del navegador y el salto del borde al terminar. */
-@keyframes pn-fade{from{opacity:0}to{opacity:1}}
+/* ===== FIX · borde de #pn estable en todos los estados ===== */
+
+/* 1. Sin borde "real" variable: 1px de padding (misma geometría que antes → los cqw/cqh no cambian)
+      y una única forma para todos los estados. */
+html body #pn,
+html body.playing #pn:not(:has(.versus)),
+html body.tt-nohud #pn:not(:has(.versus)){
+  border:0!important;
+  padding:1px!important;
+  border-radius:14px!important;
+  box-shadow:none!important;
+  isolation:isolate;
+  transform:translateZ(0);          /* capa propia: el recorte redondeado no se re-rasteriza con los hijos */
+  contain:layout style;             /* sin paint: el overlay ::after no se recorta al padding-box */
+  overflow:visible;
+}
+
+/* 2. El borde se pinta en un overlay: no depende del contenido ni de las animaciones internas */
+html body #pn::after{
+  content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  border:1px solid #2c4a7c;border-radius:14px;
+}
+/* la senyera sigue dentro del borde, como antes */
+html body #pn::before{left:1px;right:1px;top:1px;border-radius:13px 13px 0 0}
+
+/* 3. El contenedor solo hace fundido; lo que se desliza es el contenido (el borde no se mueve) */
+@keyframes pn-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes pn-fade-out{to{opacity:0}}
-html body #pn.enter{animation:pn-fade var(--t) var(--ease)}
+html body #pn.enter{animation:pn-fade-in var(--t) var(--ease)}
 html body #pn.leave{animation:pn-fade-out var(--t) var(--ease) forwards}
+@media(prefers-reduced-motion:reduce){
+  html body #pn.enter,html body #pn.leave{animation:none!important}
+}
+
+/* VS centrado a la altura del escudo */
+html body #pn .versus > .vs-mid{
+  top:calc(
+    min(3.4cqh,2.8cqw) + 2px                  /* etiqueta de rol */
+    + var(--u) * .5 * var(--k-gap)            /* hueco hasta el escudo */
+    + min(22cqh,19cqw) * var(--k-emb) * .515  /* medio escudo */
+  );
+  left:50%;
+  margin:0;
+  transform:translate(-50%,-50%);             /* centra el VS en ese punto */
+}
