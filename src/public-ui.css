@@ -53,7 +53,7 @@ html body #pn{left:var(--ml);right:var(--mr);margin:0;width:auto;top:calc(var(--
   background:linear-gradient(180deg, rgba(18,28,50,.96) 0%, rgba(8,13,24,.98) 100%),
     url(/icons/espada.jpeg) 10px 0 / 28px 28px no-repeat,
     url(/icons/escudo.jpeg) calc(100% - 10px) 0 / 28px 28px no-repeat;
-  display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;
+  display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;
   container-type:size}
 html body #pn::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;z-index:2;border-radius:14px 14px 0 0;
   background:linear-gradient(to right,#fcc419 0 11.11%,#da121a 11.11% 22.22%,#fcc419 22.22% 33.33%,#da121a 33.33% 44.44%,#fcc419 44.44% 55.55%,#da121a 55.55% 66.66%,#fcc419 66.66% 77.77%,#da121a 77.77% 88.88%,#fcc419 88.88% 100%)}                               /* cqw / cqh de las tarjetas = tamaño real de este hueco */
@@ -61,13 +61,11 @@ html body #pn:empty{display:none}
 html body.playing #pn:not(:has(.versus)){padding:0;box-shadow:none;
   -webkit-backdrop-filter:none;backdrop-filter:none;text-align:center;align-items:center}
 
-html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:calc(100% - 16px);margin:8px;padding-bottom:10px;overflow:visible;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;
+html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:100%;height:100%;margin:0;padding-bottom:10px;overflow:visible;position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;
   background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 html body #pn .vs-side{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
 html body #pn .versus > .vs-mid{position:absolute;top:45px;left:50%;transform:translateX(-50%);width:80px;height:80px;margin:0;z-index:3;
   background:none;border:none;box-shadow:none;border-radius:0;object-fit:contain;display:block}
-html body #pn .versus::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;pointer-events:none;z-index:2;
-  background:linear-gradient(transparent,rgba(255,255,255,.4) 30%,rgba(255,255,255,.4) 70%,transparent)}
 
 /* Cada tarjeta es una rejilla:  rol / escudo + nombre / hab. · mun. / [dados en vertical | resultado]
    Tamaños: salen del alto Y del ancho del hueco × el multiplicador de los ajustes (--k-*). */
@@ -106,9 +104,9 @@ html body #pn .vs-sum .f{font-size:.85em;font-weight:600;color:var(--tx);opacity
 html body #pn .vs-sum small{font-size:.9em;color:var(--mu)}
 
 /* ganador / perdedor */
-html body #pn .vs-card.win{background:radial-gradient(90% 58% at 50% 36%,rgba(53,208,127,.2),transparent 72%)}
+html body #pn .vs-card.win{background:radial-gradient(90% 58% at 50% 36%,rgba(53,208,127,.4),transparent 72%);filter:saturate(1.3)}
 html body #pn .vs-card.win .reel b{color:#eafff2;text-shadow:0 0 16px var(--win)}
-html body #pn .vs-card.lose{opacity:.55;filter:grayscale(.6)}
+html body #pn .vs-card.lose{opacity:.55;filter:grayscale(.8)}
 html body #pn .vs-card.lose .reel b{text-decoration:line-through;text-decoration-thickness:2px}
 html body #pn .vs-card.lose::after{content:none}
 
@@ -199,11 +197,11 @@ html body #pn .vs-card.win .vs-sum .r{color:var(--win);background:rgba(53,208,12
 html body #pn .vs-card.lose .vs-sum .r{color:var(--mu);background:rgba(255,255,255,.05)}
 
 /* ganador: fondo muy sutil que se desvanece antes de los bordes (sin corte), sin neón ni línea */
-html body #pn .vs-card.win{box-shadow:none;background:radial-gradient(closest-side at 50% 42%,rgba(53,208,127,.13),transparent)}
+html body #pn .vs-card.win{box-shadow:none;background:radial-gradient(closest-side at 50% 42%,rgba(53,208,127,.4),transparent);filter:saturate(1.3)}
 html body #pn .reel.locked b,html body #pn .vs-card.win .reel b{text-shadow:none}
 html body #pn .vs-card.win .reel b{color:var(--tx)}
 /* perdedor: se atenúa el contenido pero no la etiqueta de rol; sin tachado ni gris */
-html body #pn .vs-card.lose{opacity:1;filter:none}
+html body #pn .vs-card.lose{opacity:.55;filter:grayscale(.8)}
 html body #pn .vs-card.lose .vs-name,html body #pn .vs-card.lose .vs-chips,html body #pn .vs-card.lose .vs-dice{opacity:.55}
 html body #pn .vs-card.lose .reel b{text-decoration:none}
 
@@ -278,13 +276,18 @@ html body.playing #hd{left:0;right:0;margin:0 auto;width:max-content;max-width:c
 html body.playing #hd b{color:#fff;font-weight:800}
 html body.playing #hd #h2::before{color:var(--gold);margin-right:6px}
 
+/* chips de progreso de batalla: 3 circulitos, rellenos según batalla en curso/realizada */
+html body.playing #hd .hd-chips{display:inline-flex;gap:5px;align-items:center;margin-right:8px}
+html body.playing #hd .hd-chip{width:8px;height:8px;border-radius:50%;background:#555}
+html body.playing #hd .hd-chip.on{background:var(--gold);box-shadow:0 0 6px rgba(252,196,25,.7)}
+
 
 /* ===== Ajustes v11 ===== */
 /* botones de repetir: solo icono */
 #redo button{width:44px;height:38px;padding:0;display:grid;place-items:center;font-size:18px;border-radius:12px}
 
 /* rol: pegado arriba (el duelo ya no se centra en vertical; el espacio sobrante queda abajo) y sin altura de línea extra */
-html body.playing #pn .versus{margin-block:0 auto}
+html body.playing #pn .versus{margin-block:auto}
 html body #pn .vs-card{padding-top:0}
 html body #pn .vs-role{line-height:1;padding:1px 0}
 
@@ -396,11 +399,14 @@ html body #pn #doble-popup{position:relative;inset:auto;flex:1 1 auto;width:100%
 html body #pn #doble-popup.hidden{display:none}
 
 html body #pn #doble-popup .popup-card{
-  --cs:min(27cqh,30cqw);
-  display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
-  width:100%;height:100%;max-width:none;padding:calc(var(--cs) * .18) 4cqw 3cqh;gap:0;
+  --cs:min(44cqh,49cqw);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  width:100%;height:auto;max-width:none;padding:calc(var(--cs) * .1) 1cqw 2cqh;gap:0;
   background:radial-gradient(60% 45% at 50% 38%,rgba(252,196,25,.16),transparent 72%);
-  border:0;border-radius:0;box-shadow:none;animation:none;overflow:visible;text-align:center}
+  border:0;border-radius:0;box-shadow:none;overflow:visible;text-align:center;
+  transition:filter .35s ease,opacity .35s ease}
+html body #pn #doble-popup.dc-enter .popup-card{animation:dp-enter .26s cubic-bezier(.22,.9,.32,1) both}
+@keyframes dp-enter{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 html body #pn #doble-popup.res-cara .popup-card{background:radial-gradient(60% 45% at 50% 38%,rgba(53,208,127,.2),transparent 72%)}
 html body #pn #doble-popup.res-cruz .popup-card{background:radial-gradient(60% 45% at 50% 38%,rgba(232,50,60,.18),transparent 72%);filter:saturate(.4) brightness(.9)}
 
@@ -409,9 +415,9 @@ html body #pn #doble-popup .dc-badge{margin-top:1cqh;font-size:clamp(10px,3cqw,1
 
 /* moneda: grande y centrada; margen superior para el salto del lanzamiento */
 html body #pn #doble-popup .dc-coin{width:auto;display:flex;justify-content:center}
-html body #pn #doble-popup .coin-wrapper{width:var(--cs);height:var(--cs);margin:calc(var(--cs) * .32) 0 calc(var(--cs) * .1)}
-html body #pn #doble-popup .coin-face img{width:46%;height:46%}
-html body #pn #doble-popup .coin-face span{font-size:clamp(9px,2.6cqw,13px);margin-top:2px}
+html body #pn #doble-popup .coin-wrapper{width:var(--cs);height:var(--cs);margin:calc(var(--cs) * .15) 0 calc(var(--cs) * .05)}
+html body #pn #doble-popup .coin-face img{width:58%;height:58%}
+html body #pn #doble-popup .coin-face span{font-size:clamp(11px,3.4cqw,16px);margin-top:2px}
 html body #pn #doble-popup .coin-back i{font-size:calc(var(--cs) * .4)}
 
 /* objetivo: pila vertical, el rival es el protagonista */
@@ -426,10 +432,10 @@ html body #pn #doble-popup .dc-who-n{color:var(--tx);font-weight:800;font-size:1
 html body #pn #doble-popup .dc-verb{color:var(--mu);font-weight:500}
 
 html body #pn #doble-popup .dc-slot{
-  display:block;width:min(100%,92%);min-height:0;padding:.35em .9em;
-  font-size:clamp(17px,6cqw,26px);font-weight:900;line-height:1.15;color:var(--gold);
+  display:block;width:100%;min-height:0;padding:.35em .9em;
+  font-size:clamp(14px,4.5cqw,20px);font-weight:900;line-height:1.15;color:var(--gold);
   border-radius:var(--rd);background:rgba(252,196,25,.1);box-shadow:inset 0 0 0 1px rgba(252,196,25,.4);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  overflow:visible;white-space:normal}
 html body #pn #doble-popup .dc-slot:empty{visibility:hidden}
 html body #pn #doble-popup .dc-slot b{color:inherit;font-weight:inherit}
 html body #pn #doble-popup .dc-slot-lock{color:#fff;background:rgba(53,208,127,.18);box-shadow:inset 0 0 0 1.5px var(--win)}
@@ -658,7 +664,7 @@ html body.playing #pn:not(:has(.versus)){
   clip-path: inset(0 round 14px);
   box-shadow:none;
   contain: layout style paint;
-  overflow:visible;
+  overflow:hidden;
 }
 
 /* Senyera: position:absolute dentro de #pn, pegada al borde superior.
@@ -688,7 +694,7 @@ html body.tt-nohud #pn:not(:has(.versus)){
   isolation:isolate;
   transform:translateZ(0);          /* capa propia: el recorte redondeado no se re-rasteriza con los hijos */
   contain:layout style;             /* sin paint: el overlay ::after no se recorta al padding-box */
-  overflow:visible;
+  overflow:hidden;
 }
 
 /* 2. El borde se pinta en un overlay: no depende del contenido ni de las animaciones internas */
@@ -719,3 +725,9 @@ html body #pn .versus > .vs-mid{
   margin:0;
   transform:translate(-50%,-50%);             /* centra el VS en ese punto */
 }
+
+html body.playing #hd .pips i{width:.85em;height:.85em}
+html body.playing #hd .pips i.done{background:#8a7430}
+
+html body #pn .vs-sum{flex-direction:row;justify-content:center;align-items:baseline;gap:.35em;white-space:nowrap}
+

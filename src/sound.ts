@@ -4,8 +4,8 @@
 // y se ajustan solos a la velocidad de la simulación.
 //
 //   sfx.slot(kind,last)  ruleta del nombre (tic grave en cada paso; «fijado» distinto atacante/defensor)
-//   sfx.dieTick(n)       dados: golpecito en cada cara que aparece al girar
-//   sfx.dieLock(atk)     dados: sonido de fijación al quedarse en su valor
+//   sfx.diceRoll(ms)     dados: UNA secuencia de clacs secos e irregulares por tirada (sin tono, volumen decreciente)
+//   sfx.dieLock(atk)     dados: impacto seco al quedarse un dado en su valor
 //   sfx.winner()         resultado de la batalla
 //   sfx.fusion(ms)       fusión = CARGA estilo arcade, sutil (escalera de notas que sube + bip de listo)
 //   sfx.coin() / coinResult(cara)   moneda de la conquista doble
@@ -142,27 +142,43 @@ function charge(f0: number, f1: number, dur: number, vol: number, r0: number, r1
 // --- notas (Hz), una a dos octavas más graves que la v1 ---
 const N = { C2: 65.41, G2: 98, C3: 130.81, E3: 164.81, G3: 196, A3: 220, C4: 261.63, D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, E5: 659.25 };
 
-let tickN = 0, lastTick = 0, lastDieTick = 0;
-let diceBuf: AudioBuffer | null = null, diceLoading = false;
-function playDiceSample() {
-  if (muted || turbo()) return;
-  const c = ctx();
-  if (!diceBuf) {
-    if (!diceLoading) {
-      diceLoading = true;
-      fetch("sfx/dados.mp3").then(r => r.arrayBuffer()).then(b => c ? c.decodeAudioData(b) : null)
-        .then(buf => { if (buf) diceBuf = buf; }).catch(() => {});
-    }
-    return;
-  }
-  if (!c) return;
-  const s = c.createBufferSource();
-  s.buffer = diceBuf;
-  const g = c.createGain();
-  g.gain.value = 0.65;
-  s.connect(g).connect(c.destination);
-  s.start();
+let tickN = 0, lastTick = 0, lastLockAt = 0;
+const lastDieTickBySide: { atk: number; def: number; any: number } = { atk: 0, def: 0, any: 0 };
+
+/**
+ * Síntesis modal de un impacto de dado rígido (resina/baquelita sobre superficie firme):
+ * combina parciales inarmónicos ultracortos (el "material" del dado) + golpe medio-bajo
+ * de mesa + transitorio breve de arista.
+ */
+function dieMaterialHit(vol: number, pitch: number, pan: number, at = 0, e = 1) {
+  const j = 0.94 + Math.random() * 0.12;
+  const fModal = (500 + Math.random() * 120) * pitch * j;
+
+  // Parciales inarmónicos muy cortos: dan timbre real de resina/hueso/madera dura.
+  tone(fModal, 0.016 + 0.008 * e, { type: "triangle", vol: 0.065 * vol, at, to: fModal * 0.92, a: 0.0015 });
+  tone(fModal * 1.43, 0.012 + 0.006 * e, { type: "sine", vol: 0.042 * vol, at, to: fModal * 1.35, a: 0.0012, bright: true });
+  tone(fModal * 2.17, 0.009, { type: "sine", vol: 0.022 * vol, at, to: fModal * 2.04, a: 0.001, bright: true });
+
+  // Cuerpo grave y cálido del apoyo sobre la superficie (sin bombo).
+  noise(0.022 + 0.01 * e, {
+    vol: 0.24 * vol,
+    at,
+    freq: (320 + Math.random() * 90) * pitch,
+    q: 1.05,
+    pan: [pan, pan],
+    wet: 0.05,
+  });
+  // Transitorio seco de la arista al hacer contacto.
+  noise(0.008 + 0.003 * e, {
+    vol: 0.15 * vol,
+    at,
+    freq: (1250 + Math.random() * 520) * pitch,
+    q: 2.0,
+    bright: true,
+    pan: [pan, pan],
+  });
 }
+
 const fast = () => speedFn() >= 10;     // x10 o más: solo los sonidos importantes
 const turbo = () => speedFn() >= 30;    // x30 / x100: casi todo en silencio
 
@@ -179,16 +195,27 @@ export const sfx = {
     return muted;
   },
 
+  /** Reinicia el contador de tono de la ruleta al empezar un sorteo nuevo o cancelarse uno previo. */
+  slotReset() {
+    tickN = 0;
+    lastTick = 0;
+  },
+
   /** Ruleta del nombre: un «tic» grave por paso; al fijarse, un golpe distinto para atacante y defensor. */
-  slot(kind: "atk" | "def", last: boolean) {
+  slot(kind: "atk" | "def", last: boolean, progress?: number) {
     if (turbo() && !last) return;
     if (!last) {
       const now = performance.now();
       if (now - lastTick < (fast() ? 45 : 22)) return;
       lastTick = now;
-      const f = 190 + Math.min(tickN++, 16) * 9 + Math.random() * 25;
-      tone(f, 0.07, { type: "triangle", vol: 0.2 });
-      noise(0.025, { vol: 0.06, freq: 900, type: "lowpass" });
+      const p = progress !== undefined ? Math.max(0, Math.min(1, progress)) : Math.min(tickN++, 16) / 16;
+      const base = kind === "atk" ? 230 : 190;
+      const span = kind === "atk" ? 80 : 65;
+      // Al frenar (p -> 1) el tic baja ligeramente de tono y gana un punto de cuerpo para acompañar la desaceleración.
+      const f = base - p * span + Math.random() * 14;
+      const vol = 0.16 + p * 0.08;
+      tone(f, 0.065 + p * 0.025, { type: "triangle", vol });
+      noise(0.022, { vol: 0.045 + p * 0.03, freq: kind === "atk" ? 980 - p * 220 : 820 - p * 220, type: "lowpass" });
       return;
     }
     tickN = 0;
@@ -204,29 +231,74 @@ export const sfx = {
   },
 
   /**
-   * Dados: un GOLPECITO seco cada vez que aparece una cara nueva mientras gira (como los «tic» de la ruleta del nombre)
-   * y un sonido de FIJACIÓN cuando se queda en su valor final.
-   * `n` = nº de cara dentro de la tirada (el tono sube un poco: «se va asentando»).
-   */	
-  dieTick(n: number) {
-    if (turbo()) return;
-    const now = performance.now();
-    if (now - lastDieTick < 25) return;             // los dos dados giran a la vez: un solo golpecito
-    lastDieTick = now;
-    const f = (300 + Math.min(n, 8) * 16) * (0.95 + Math.random() * 0.1);
-    tone(f, 0.05, { type: "sine", vol: 0.24, to: f * 0.7 });                              // cuerpo del golpecito
-    noise(0.014, { vol: 0.11, freq: 1500 + Math.random() * 400, q: 2, bright: true });    // «tic» seco
+   * Tirada de dados: secuencia progresiva y orgánica con timbre modal de dado real.
+   * Se mantiene para llamadas puntuales; en animación real cada rebote llama a `dieTick()`.
+   */
+  diceRoll(ms: number) {
+    if (turbo() || muted) return;
+    const n = ms >= 900 ? 8 : ms >= 400 ? 5 : 2;
+    const gaps: number[] = [];
+    let g = 1;
+    for (let k = 1; k < n; k++) { gaps.push(g * (0.76 + Math.random() * 0.48)); g *= 1.3; }
+    const sum = gaps.reduce((u, v) => u + v, 0) || 1;
+    const span = (ms * 0.85) / 1000;
+    let acc = 0;
+    for (let k = 0; k < n; k++) {
+      if (k > 0) acc += gaps[k - 1];
+      const at = (acc / sum) * span;
+      const e = Math.pow(0.84, k);
+      const p = (Math.random() * 2 - 1) * 0.22;
+      dieMaterialHit(0.9 * e, 0.94 + Math.random() * 0.14, p, at, e);
+    }
   },
-  /** Fijación del dado: golpe firme y breve «toc-clic». `atk` = dado del atacante (más agudo) o del defensor (más grave). */
-  dieLock(atk: boolean) {
-    if (turbo()) return;
-    const p = atk ? 1 : 0.8;
-    tone(210 * p, 0.13, { type: "sine", vol: 0.55, to: 150 * p, bright: true });          // toc de madera
-    tone(430 * p, 0.07, { type: "sine", vol: 0.28, to: 380 * p, bright: true });
-    tone(110 * p, 0.17, { type: "sine", vol: 0.5, to: 60 });                              // golpe grave
-    noise(0.02, { vol: 0.22, freq: 1700 * p, q: 2.4, bright: true });                    // clic de ataque
-    tone(560 * p, 0.05, { type: "triangle", vol: 0.07, at: 0.04 });                       // «clic» de confirmación
-    tone(840 * p, 0.08, { type: "triangle", vol: 0.09, at: 0.08 });
+  /**
+   * Rebote progresivo con material real (resina/baquelita sobre superficie firme),
+   * disparado en el mismo frame del impacto visual.
+   */
+  dieTick(_n: number, atk?: boolean, energy = 1) {
+    if (turbo() || muted) return;
+    const side = atk === undefined ? "any" : atk ? "atk" : "def";
+    const now = performance.now();
+    if (now - lastDieTickBySide[side] < 24) return;
+    lastDieTickBySide[side] = now;
+
+    const e = Math.max(0.18, Math.min(1, energy));
+    const pitch = atk === undefined ? 1 : atk ? 1.05 : 0.91;
+    const basePan = atk === undefined ? 0 : atk ? -0.22 : 0.22;
+    const pan = basePan + (Math.random() * 2 - 1) * 0.05;
+    const jitter = 0.88 + Math.random() * 0.24;
+
+    dieMaterialHit(e * jitter, pitch, pan, 0, e);
+  },
+  /** Aviso seco y discreto previo al reroll (toque de dado recogido). */
+  dieRerollCue() {
+    if (turbo() || muted) return;
+    dieMaterialHit(0.85, 0.95, 0, 0, 0.7);
+    dieMaterialHit(0.6, 1.04, 0, 0.085, 0.45);
+  },
+  /**
+   * Asentamiento progresivo del dado:
+   * - Si `isFinal === false`: termina suavemente como el último toque de su propia tirada (sin «clac-clac»).
+   * - Si `isFinal === true`: aterrizaje con material real + un toque sutil de confirmación.
+   */
+  dieLock(atk: boolean, isFinal = true) {
+    if (turbo() || muted) return;
+    const now = performance.now();
+    const gap = now - lastLockAt;
+    lastLockAt = now;
+    const at0 = gap < 32 ? 0.022 : 0;
+    const scale = gap < 32 ? 0.78 : 1;
+    const p = atk ? 1.04 : 0.9;
+    const pan = atk ? -0.22 : 0.22;
+
+    if (!isFinal) {
+      // Primer dado: cierre natural, suave y limpio (misma línea progresiva que los ticks).
+      dieMaterialHit(0.55 * scale, p, pan, at0, 0.35);
+      return;
+    }
+
+    // Último dado: el mismo golpe de material que los rebotes, pero más grave y con un punto más de cuerpo.
+    dieMaterialHit(1.12 * scale, p * 0.72, pan, at0, 0.95);
   },
   /** Zoom in suave: brisa breve y sutil. */
   zoomIn() {

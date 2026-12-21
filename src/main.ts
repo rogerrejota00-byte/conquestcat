@@ -10,6 +10,16 @@ import { ESCUDOS_MUNI, ESCUDOS_COMARCA } from "./escudos-disponibles";
 import { sfxX } from "./sound-extra";
 import { cameraDelay, delayMs, pause } from "./timing";
 import { empMult } from "./multiplier";
+import {
+  animateDice as animateDiceUI,
+  animateReroll as animateRerollUI,
+  applyReroll,
+  dieFace,
+  preloadDieFaces,
+  rollBattleDice,
+  shouldReroll,
+  type BattleSide,
+} from "./dice";
 import { validState } from "./state";
 import { hasSave, makeSave, readSave, restoreState, writeSave, type SavedEmpire } from "./save";
 import { registerSW } from "virtual:pwa-register";
@@ -196,7 +206,7 @@ function calcInscribed(C:{M:Muni[];arcs:Arc[]}){
 function useUnits(k:UMode){
  if(k===UM)return;
  fusion?.cancel();resetFusion();
- BF=BF0();setEmblemFocus(null);highlightGroup.innerHTML="";clearContact();borderGroup.innerHTML="";
+ BF=BF0();setEmblemFocus(null);clearHighlightCache();highlightGroup.innerHTML="";clearContact();borderGroup.innerHTML="";
  UM=k;
  let C:{M:Muni[];arcs:Arc[]}|null=null;
  if(k=="c"){C=buildCom();M=C.M;arcs=C.arcs}else{M=MM;arcs=arcsM}
@@ -215,7 +225,7 @@ interface TTCfg{on:boolean;top:number;bottom:number;left:number;right:number;sca
 const TT_PRESETS:Record<string,Partial<TTCfg>>={
  std:{top:9,bottom:12,left:3,right:14,scale:100,pos:"bottom"},      // mapa 50 % arriba · panel 50 % abajo · 12 % libre para cuenta y descripción · botones 14 % dcha.
  big:{top:8,bottom:11,left:2,right:13,scale:92,pos:"bottom"}};       // tarjetas algo más pequeñas
-const TT_DEF:TTCfg={on:false,top:9,bottom:12,left:6,right:14,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:0,cardsY:-3,pnX:0,pnY:0,kEmb:130,kName:120,kChip:115,kDie:95,kSum:100,kGap:100};
+const TT_DEF:TTCfg={on:false,top:7,bottom:12,left:4,right:15,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:3,cardsY:-5,pnX:0,pnY:0,kEmb:130,kName:120,kChip:115,kDie:95,kSum:100,kGap:100};
 /** Herramientas de desarrollo (TikTok, episodio inicial…): solo con `vite dev` o VITE_DEV_TOOLS=true. En el build público quedan desactivadas. */
 const DEV_TOOLS:boolean=import.meta.env.DEV||import.meta.env.VITE_DEV_TOOLS==="true";
 if(!DEV_TOOLS)document.querySelectorAll<HTMLElement>("[data-dev]").forEach(e=>e.style.display="none");
@@ -269,20 +279,23 @@ const bb=(i:number)=>(bbc[i]??=P[i].getBBox());
 let camRaf=0;
 let frameCancel:(()=>void)|null=null;
 function stopCam(){cancelAnimationFrame(camRaf);camRaf=0;frameCancel?.();frameCancel=null}
+/** Espera a que la cámara esté quieta, aunque un reencuadre (refit) haya sustituido la animación original. */
+const camIdle=()=>new Promise<void>(r=>{const w=()=>{if(camRaf)requestAnimationFrame(w);else r()};w()});
 function frame(ids:number[],ms=850):Promise<void>{
   lastIds=ids;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const i of ids){const r=bb(i);x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.width);y1=Math.max(y1,r.y+r.height)}
   const px=(x1-x0)*.1+15,py=(y1-y0)*.1+15;x0-=px;x1+=px;y0-=py;y1+=py;
-  const[a,b]=sz(),z=zone(),be=Math.max(60,z.h-12),w=Math.max(x1-x0,(y1-y0)*a/be,150),h=w*b/a,s=a/w,f={...vb},t=ids.length===N?fullView():{x:(x0+x1)/2-w/2,y:(y0+y1)/2-z.cy/s,w,h},t0=performance.now(),d=cameraDelay(ms,SIM.speed,reducedMotion());
+  const[a,b]=sz(),z=zone(),be=Math.max(60,z.h-12),w=Math.max(x1-x0,(y1-y0)*a/be,150),h=w*b/a,s=a/w,f={...vb},t=ids.length===N?fullView():{x:(x0+x1)/2-w/2,y:(y0+y1)/2-z.cy/s,w,h},d=cameraDelay(ms,SIM.speed,reducedMotion());
   let resolveDone:()=>void=()=>{};
   const done=new Promise<void>(r=>resolveDone=r);
   stopCam();
   frameCancel=()=>{resolveDone();frameCancel=null};
   if(t.w<f.w*0.88)sfx.zoomIn();
-   if(G&&(G.mode=="s"||G.mode=="l"))syncEmblems(ctx,t,{scale:Math.min(a/t.w,b/t.h)});   // una sola sincronización con la vista DESTINO: los escudos ya están puestos antes de mover la cámara
+   if(G&&(G.mode=="s"||G.mode=="l")){const focusIds=(BF.atk!==null||BF.def!==null||BF.cands.size>0)?(()=>{const s=new Set<number>();if(BF.atk!==null)s.add(BF.atk);if(BF.def!==null)s.add(BF.def);BF.cands.forEach(x=>s.add(x));return s})():undefined;syncEmblems(ctx,t,{scale:Math.min(a/t.w,b/t.h),focusIds});}   // una sola sincronización con la vista DESTINO: solo los escudos del atacante y posibles defensores se cargan durante el zoom de batalla
   const fcx=f.x+f.w/2,fcy=f.y+f.h/2,tcx=t.x+t.w/2,tcy=t.y+t.h/2;
-  const run=(n:number)=>{const k=d<=0?1:Math.min(1,(n-t0)/d),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  let t0=0;   // el reloj arranca en el primer fotograma: el trabajo previo (escudos, pintado, guardado) no se "come" la animación
+  const run=(n:number)=>{t0||=n;const k=d<=0?1:Math.min(1,(n-t0)/d),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
    const cw=f.w*Math.pow(t.w/f.w,e),ch=cw*b/a,cx=fcx+(tcx-fcx)*e,cy=fcy+(tcy-fcy)*e;
    vb.w=cw;vb.h=ch;vb.x=cx-cw/2;vb.y=cy-ch/2;setVB();if(k<1)camRaf=requestAnimationFrame(run);else{camRaf=0;flushSync();resolveDone();frameCancel=null}};
   camRaf=requestAnimationFrame(run);
@@ -298,11 +311,13 @@ svg.addEventListener("pointerdown",e=>{stopCam();gBegin();ptr.set(e.pointerId,[e
 svg.addEventListener("pointermove",e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId)!;
  if(ptr.size==1){const dx=e.clientX-o[0],dy=e.clientY-o[1];moved+=Math.abs(dx)+Math.abs(dy);const s=sc();vb.x-=dx/s;vb.y-=dy/s;queueVB()}
  ptr.set(e.pointerId,[e.clientX,e.clientY]);
- if(ptr.size==2){moved=99;const d=dist(),[cx,cy]=ctr();
-  // pinza: zoom alrededor del centro anterior y desplazamiento por el movimiento del centro (zoom + arrastre con dos dedos)
-  if(pd){zoomState(d/pd,pcx,pcy);const s=sc();vb.x-=(cx-pcx)/s;vb.y-=(cy-pcy)/s;queueVB()}
-  pd=d;pcx=cx;pcy=cy}});
-const up=(e:PointerEvent)=>{if(libreGuard())return;const wasTap=moved===0&&G.mode==="l";ptr.delete(e.pointerId);pd=0;gEnd();if(wasTap){const t=e.target as SVGElement|null;const di=t?.getAttribute("data-i");if(di!=null){const mi=+di;const ow=G.ow[mi];const cands=getAttackableNeighbors(G, i=>M[i][6], G.playerId);libreDef=ow!==undefined&&ow!==null&&cands.includes(ow)?ow:null;renderLibreTargets();}}};
+ if(ptr.size==2){moved=99;pinchQ||=requestAnimationFrame(pinchStep)}});
+/* pinza: una vez por frame, con los DOS dedos ya actualizados. Zoom alrededor del centro anterior + desplazamiento del centro. */
+let pinchQ=0;
+const pinchStep=()=>{pinchQ=0;if(ptr.size!==2)return;const d=dist(),[cx,cy]=ctr();
+  if(pd){zoomState(d/pd,pcx,pcy);const s=sc();vb.x-=(cx-pcx)/s;vb.y-=(cy-pcy)/s;setVB()}
+  pd=d;pcx=cx;pcy=cy};
+const up=(e:PointerEvent)=>{const wasTap=moved===0&&G?.mode==="l";ptr.delete(e.pointerId);pd=0;gEnd();if(libreGuard())return;if(wasTap){const t=e.target as SVGElement|null;const di=t?.getAttribute("data-i");if(di!=null){const mi=+di;const ow=G.ow[mi];const cands=getAttackableNeighbors(G, i=>M[i][6], G.playerId);libreDef=ow!==undefined&&ow!==null&&cands.includes(ow)?ow:null;renderLibreTargets();}}};
 svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",e=>{ptr.delete(e.pointerId);pd=0;gEnd()});
 /* Rueda / trackpad: el zoom es proporcional al desplazamiento (exponencial) y se aplica suavizado frame a frame hacia el objetivo,
    en lugar de saltar ×1,25 de golpe por cada evento. */
@@ -377,34 +392,99 @@ let libreDef:number|null=null;
 let BF=BF0();
 /** Imperio que lleva el trazo de cada bando: el que gira en el sorteo o, si no, el ya elegido. */
 const outlineId=(k:BKind)=>BF.spin&&BF.spin.kind===k?BF.spin.id:BF[k];
-function renderHighlights(){
- highlightGroup.innerHTML="";
- if(!BF.outline)return;
- (["atk","def"] as const).forEach(kind=>{
-  const id=outlineId(kind);if(id===null)return;
-  const d=arcs.filter(a=>a.b===null?owner(a.a)===id:(owner(a.a)===id&&owner(a.b)!==id)||(owner(a.b)===id&&owner(a.a)!==id)).map(a=>a.d).join("");
-  if(!d)return;
-  // recorte al interior del imperio: solo se ve la mitad interior del trazo (no se solapa con el vecino)
-  const cid="hlc-"+id,NS_="http://www.w3.org/2000/svg";
-  const cp=document.createElementNS(NS_,"clipPath");cp.setAttribute("id",cid);
-  (G.E.get(id)?.m||new Set<number>([id])).forEach(i=>{const q=document.createElementNS(NS_,"path");q.setAttribute("d",M[i][3]);cp.appendChild(q)});
-  const gp=document.createElementNS(NS_,"g");gp.setAttribute("clip-path",`url(#${cid})`);
-  highlightGroup.appendChild(cp);highlightGroup.appendChild(gp);
-  // un solo trazo (sin capas de neón); color, grosor y brillo salen de --hl-atk / --hl-def / --hl-width / --hl-filter
-  const p=document.createElementNS(NS_,"path");
-  p.setAttribute("d",d);
-  // inline style: la regla global `path{fill;stroke;stroke-width}` de style.css pisa a los atributos SVG
-  p.style.fill="none";
-  p.style.stroke=`var(--hl-${kind})`;
-  p.style.strokeWidth="var(--hl-width)";
-  p.style.filter="var(--hl-filter)";
-  p.style.transition="none";
-  p.setAttribute("vector-effect","non-scaling-stroke");
-  p.setAttribute("stroke-linecap","round");
-  p.setAttribute("stroke-linejoin","round");
-gp.appendChild(p);
-  });
-  if(BF.spinMuni!==null)renderMuniOutline(BF.spinMuni,"#fff","4px")
+/** Caché de contornos exteriores y nodos SVG de resaltado durante el sorteo (se invalida al cambiar fronteras). */
+let hlBorderCache:Map<number,string>|null=null;
+const hlNodeCache=new Map<string,{clip:SVGClipPathElement;group:SVGGElement}>();
+const hlRenderedId:{atk:number|null;def:number|null}={atk:null,def:null};
+const hlAtkLayer=document.createElementNS("http://www.w3.org/2000/svg","g");
+const hlDefLayer=document.createElementNS("http://www.w3.org/2000/svg","g");
+const hlMuniLayer=document.createElementNS("http://www.w3.org/2000/svg","g");
+function clearHighlightCache(){
+ hlBorderCache=null;
+ hlNodeCache.clear();
+ hlRenderedId.atk=null;
+ hlRenderedId.def=null;
+}
+function ensureHighlightLayers(){
+ if(hlAtkLayer.parentNode!==highlightGroup)highlightGroup.appendChild(hlAtkLayer);
+ if(hlDefLayer.parentNode!==highlightGroup)highlightGroup.appendChild(hlDefLayer);
+ if(hlMuniLayer.parentNode!==highlightGroup)highlightGroup.appendChild(hlMuniLayer);
+}
+function getOuterBorderD(id:number):string{
+ if(!hlBorderCache){
+  const byOwner=new Map<number,string[]>();
+  const push=(oid:number,d:string)=>{let arr=byOwner.get(oid);if(!arr){arr=[];byOwner.set(oid,arr)}arr.push(d)};
+  for(let i=0;i<arcs.length;i++){
+   const a=arcs[i],x=owner(a.a);
+   if(a.b===null){if(x!==null)push(x,a.d);continue}
+   const y=owner(a.b);
+   if(x===y)continue;
+   if(x!==null)push(x,a.d);
+   if(y!==null)push(y,a.d);
+  }
+  hlBorderCache=new Map();
+  byOwner.forEach((parts,oid)=>hlBorderCache!.set(oid,parts.join("")));
+ }
+ return hlBorderCache.get(id)||"";
+}
+function getHighlightEntry(kind:BKind,id:number):{clip:SVGClipPathElement;group:SVGGElement}|null{
+ const key=`${kind}:${id}`,cached=hlNodeCache.get(key);
+ if(cached)return cached;
+ const d=getOuterBorderD(id);
+ if(!d)return null;
+ // recorte al interior del imperio: solo se ve la mitad interior del trazo (no se solapa con el vecino)
+ const cid=`hlc-${kind}-${id}`,NS_="http://www.w3.org/2000/svg";
+ const clip=document.createElementNS(NS_,"clipPath");clip.setAttribute("id",cid);
+ (G.E.get(id)?.m||new Set<number>([id])).forEach(i=>{const q=document.createElementNS(NS_,"path");q.setAttribute("d",M[i][3]);clip.appendChild(q)});
+ const group=document.createElementNS(NS_,"g");group.setAttribute("clip-path",`url(#${cid})`);
+ // un solo trazo (sin capas de neón); color, grosor y brillo salen de --hl-atk / --hl-def / --hl-width / --hl-filter
+ const p=document.createElementNS(NS_,"path");
+ p.setAttribute("d",d);
+ // inline style: la regla global `path{fill;stroke;stroke-width}` de style.css pisa a los atributos SVG
+ p.style.fill="none";
+ p.style.stroke=`var(--hl-${kind})`;
+ p.style.strokeWidth="var(--hl-width)";
+ p.style.filter="var(--hl-filter)";
+ p.style.transition="none";
+ p.setAttribute("vector-effect","non-scaling-stroke");
+ p.setAttribute("stroke-linecap","round");
+ p.setAttribute("stroke-linejoin","round");
+ group.appendChild(p);
+ const entry={clip,group};
+ hlNodeCache.set(key,entry);
+ return entry;
+}
+function renderHighlightKind(kind:BKind){
+ const layer=kind==="atk"?hlAtkLayer:hlDefLayer;
+ const id=BF.outline?outlineId(kind):null;
+ if(hlRenderedId[kind]===id&&(id===null||layer.childNodes.length>0))return;
+ hlRenderedId[kind]=id;
+ if(id===null){layer.replaceChildren();return}
+ const entry=getHighlightEntry(kind,id);
+ if(entry)layer.replaceChildren(entry.clip,entry.group);
+ else layer.replaceChildren();
+}
+function renderHighlights(onlyKind?:BKind){
+ ensureHighlightLayers();
+ if(!BF.outline){
+  if(hlRenderedId.atk!==null||hlAtkLayer.childNodes.length)hlAtkLayer.replaceChildren();
+  if(hlRenderedId.def!==null||hlDefLayer.childNodes.length)hlDefLayer.replaceChildren();
+  hlRenderedId.atk=hlRenderedId.def=null;
+  hlMuniLayer.replaceChildren();
+  return;
+ }
+ if(onlyKind){
+  renderHighlightKind(onlyKind);
+ }else{
+  renderHighlightKind("atk");
+  renderHighlightKind("def");
+ }
+ if(BF.spinMuni!==null){
+  hlMuniLayer.replaceChildren();
+  renderMuniOutline(BF.spinMuni,"#fff","4px");
+ }else if(hlMuniLayer.childNodes.length){
+  hlMuniLayer.replaceChildren();
+ }
 }
 /** Imperios que se mantienen nítidos (null = sin foco, todo normal). */
 function focusKeep():Set<number>|null{
@@ -434,7 +514,7 @@ function renderMuniOutline(id:number,color:string,width:string){
   p.style.filter="drop-shadow(0 0 6px currentColor)";p.style.transition="none";
   p.setAttribute("vector-effect","non-scaling-stroke");
   p.setAttribute("stroke-linecap","round");p.setAttribute("stroke-linejoin","round");
-  highlightGroup.appendChild(p)}
+  hlMuniLayer.appendChild(p)}
 /** Describe de una vez el foco completo: atacante, defensor, posibles defensores (ids de imperio), municipios posibles y si lleva trazo.
  *  `null` = sin foco. Cada llamada sustituye por completo a la anterior. */
 function setBattleFocus(f:{atk?:number|null|undefined;def?:number|null|undefined;cands?:Iterable<number>;munis?:Iterable<number>;spinMuni?:number|null;outline?:boolean|undefined}|null){
@@ -443,7 +523,7 @@ function setBattleFocus(f:{atk?:number|null|undefined;def?:number|null|undefined
   renderHighlights();applyFocus();
 }
 /** Sorteo: el imperio que gira lleva el trazo de su bando sin cambiar el resto del foco. */
-function spinFocus(kind:BKind,id:number){BF.spin={kind,id};BF.spinMuni=null;renderHighlights()}
+function spinFocus(kind:BKind,id:number){BF.spin={kind,id};BF.spinMuni=null;renderHighlights(kind)}
 function spinMuniFocus(id:number){BF.spin=null;BF.spinMuni=id;renderHighlights()}
 function clearBattleFocus(){setBattleFocus(null);clearContact()}
 
@@ -484,6 +564,7 @@ function setFocus(a: number | null, d: number | null, extra: number[] = [], keep
 }
 
 function refreshBorders(){
+ clearHighlightCache();
  const byOwner=new Map<number,string[]>();
  const addArc=(id:number,d:string)=>{const arr=byOwner.get(id)||[];arr.push(d);byOwner.set(id,arr)};
  arcs.forEach(a=>{
@@ -583,7 +664,7 @@ const col=(id:number)=>{if(!G||!G.E.get(id))return PAL[id%PAL.length];
 function dimHex(h: string): string {
  const n = parseInt(h.slice(1), 16),
        r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255,
-       s = 0.15, k = 0.42;
+       s = 0.03, k = 0.27;   // incluye el atenuado que antes añadía un filtro CSS por municipio
  const c = [
   (0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b,
   (0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b,
@@ -642,115 +723,148 @@ function renderCtl(){
   `<div class="ico">${DEV_TOOLS?`<button class="g" id="rd-draw" disabled title="Repeteix sorteig" aria-label="Repeteix sorteig">🎲</button><button class="g" id="rd-bat" disabled title="Repeteix batalla" aria-label="Repeteix batalla">⚔️</button>`:""}<button class="g" id="snd" title="So" aria-label="So">${sfx.muted()?"🔇":"🔊"}</button><button class="g" id="exp" title="Desa la partida" aria-label="Desa la partida">💾</button>${DEV_TOOLS?`<button class="g" id="ttb" title="Ajustos TikTok" aria-label="Ajustos TikTok">📱</button>`:""}<button class="g" id="sx" title="Tanca" aria-label="Tanca">✕</button></div>`;
  simnav.classList.add("on");setRedo()}
 function hideSimNav(){simnav.classList.remove("on")}
-/** Cara de dado: imagen (dados/1.png … 6.png). */
-const dieFace=(v:number)=>`<img src="dados/${v}.png" alt="${v}" draggable="false" decoding="sync">`;
-for(let n=1;n<=6;n++){const im=new Image();im.src=`dados/${n}.png`}   // precarga: sin parpadeo al girar
+const dieImgs = preloadDieFaces();   // precarga: sin parpadeo al girar
 const epStart=()=>Math.max(1,parseInt(simEp)||1);   // número d'episodi inicial (camp opcional del menú)
 const epNow=()=>epStart()+Math.floor(G.round/3);   // 3 batalles per episodi
-function setHud(){if(G.mode==="l"){const pid=G.playerId;$("#h1").innerHTML=`<b>${G.lives??5}</b> ❤️`;$("#h2").innerHTML=pid!==null&&pid!==undefined?`${lab(pid)} · ${(M[pid]?.[2]??0).toLocaleString("ca-ES")} hab.`:"Modo Libre";return}$("#h1").innerHTML="<b>"+G.E.size+"</b> imperis";$("#h2").innerHTML="Episodi <b>"+epNow()+"</b> · Batalla <b>"+(G.round+1)+"</b>"}
+function setHud(){if(G.mode==="l"){const pid=G.playerId;$("#h1").innerHTML=`<b>${G.lives??5}</b> ❤️`;$("#h2").innerHTML=pid!==null&&pid!==undefined?`${lab(pid)} · ${(M[pid]?.[2]??0).toLocaleString("ca-ES")} hab.`:"Modo Libre";return}$("#h1").innerHTML="<b>"+G.E.size+"</b> imperis";const done=((G.round%3)+1);const chips=[0,1,2].map(i=>`<i class="hd-chip${i<done?' on':''}"></i>`).join("");$("#h2").innerHTML=`⚔️ <span class="hd-chips">${chips}</span>`}
 const nm=(t:string)=>t.length>20?t.slice(0,19)+"…":t;   // máx. 20 caracteres (espacios y «…» incluidos)
 const nameFs=(t:string)=>t.length>30?".84em":t.length>22?".92em":"";
 try{caches?.delete("escudos")}catch{}   // caché antigua con los PNG de ~178 MB (la nueva se llama "escudos-v2")
 const embCache=new Map<string,HTMLImageElement>();   // precarga: al redibujar el panel el escudo sale de caché sin parpadeo
 const embFinal=new Map<string,string>();   // url pedida → url que SÍ carga (la real o, si falla, el escudo generado)
+const embInFlight=new Map<string,Promise<string>>();   // evita descargas duplicadas cuando coinciden llamadas
 /** Precarga y decodifica el escudo de `id`. Nunca rechaza: si la imagen real falla, resuelve con el escudo generado. */
 function loadEmb(id:number):Promise<string>{
  const u=emblemUrl(id),h=embFinal.get(u);if(h)return Promise.resolve(h);
- return new Promise(res=>{const im=new Image(),done=(f:string)=>{embFinal.set(u,f);res(f)};
+ const inflight=embInFlight.get(u);if(inflight)return inflight;
+ const p=new Promise<string>(res=>{const im=new Image(),done=(f:string)=>{embFinal.set(u,f);embInFlight.delete(u);res(f)};
   im.decoding="async";
   im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>{embCache.set(u,im);done(u)})};
   im.onerror=()=>done(badgeUrl(lab(id)));
-  im.src=u})}
+  im.src=u});
+ embInFlight.set(u,p);
+ return p}
 const embUrl=(id:number)=>{const u=emblemUrl(id),f=embFinal.get(u);if(f)return f;if(!embCache.has(u)){const im=new Image();im.decoding="sync";im.src=u;embCache.set(u,im)}return u};
 let barPrev:[number,number]=[1,1];   // totales de la barra en el render anterior (la animación parte de ahí)
-const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",idle=false,pending=false)=>{
+const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",idle=false,pending=false,settledCount?:number)=>{
  const card=(id:number|null,rolls:number[],kind:"atk"|"def",role:string,win:boolean)=>{
-  const e=id===null?undefined:G.E.get(id),m=e?empMult(e):0,sum=rolls.reduce((u,v)=>u+v,0);
-  const dice=[0,1,2].map(i=>rolls[i]?`<span class="die${i===rolls.length-1&&!res?" roll":""}" data-v="${rolls[i]}" data-i="${i}">${dieFace(rolls[i])}</span>`:`<span class="die off"></span>`).join("");
+  const e=id===null?undefined:G.E.get(id),m=e?empMult(e):0;
+  const settled=settledCount===undefined?rolls:rolls.slice(0,settledCount);
+  const sum=settled.reduce((u,v)=>u+v,0);
+  const dice=[0,1,2].map(i=>{
+    if(!rolls[i])return `<span class="die off"></span>`;
+    const rolling=settledCount!==undefined&&i===rolls.length-1&&!res;
+    const face=rolling?((rolls[i]+1)%6)+1:rolls[i];
+    return `<span class="die${rolling?" roll":""}" data-v="${rolls[i]}" data-i="${i}">${dieFace(face)}</span>`;
+  }).join("");
   return `<div class="vs-card ${kind}${id!==null?" locked":""}${kind==="def"&&pending?" pending":""}${res?(win?" win":" lose"):""}" id="vs-${kind}"><div class="vs-role">${role}</div>`+
    `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?(idle?"Per sortejar":""):nm(lab(id))}</b></div></div>`+
    `<div class="vs-chips">${e?`${fmt(e.pop)} hab. · ${e.m.size} ${UL().ab}`:""}</div>`+
-   `<div class="vs-dice">${dice}</div>`+(rolls.length&&e?`<div class="vs-sum"><span class="r">${(sum*m).toFixed(1)}</span><span class="f">${rolls.filter(Boolean).join("+")} x ${m.toFixed(1)}</span></div>`:"")+`</div>`};
- const tot=(id:number|null,r:number[])=>id===null||!G.E.get(id)?0:r.reduce((u,v)=>u+v,0)*empMult(G.E.get(id)!);
+   `<div class="vs-dice">${dice}</div>`+`<div class="vs-sum"${settled.length&&e?"":' style="visibility:hidden"'}><span class="f">${settled.filter(Boolean).join("+")||0} x ${m.toFixed(1)}</span><span class="r">${(sum*m).toFixed(1)}</span></div>`+`</div>`};
+ const tot=(id:number|null,r:number[])=>{
+  if(id===null||!G.E.get(id))return 0;
+  const settled=settledCount===undefined?r:r.slice(0,settledCount);
+  return settled.reduce((u,v)=>u+v,0)*empMult(G.E.get(id)!);
+ };
  const ta=tot(a,ra),tb=tot(d,rb),any=ta>0||tb>0,fa=any?Math.max(ta,.5):1,fd=any?Math.max(tb,.5):1,pa=any?barPrev[0]:fa,pd=any?barPrev[1]:fd;
  barPrev=any?[fa,fd]:[1,1];   // sin tiradas = barra neutra y reinicio para la siguiente batalla
  const bar=`<div class="vs-bar${any?"":" idle"}${res?" res-"+res:""}${pa===fa&&pd===fd?" still":""}"><i class="a" style="flex-grow:${fa};--f:${pa}"></i><i class="d" style="flex-grow:${fd};--f:${pd}"></i></div>`;
   return `<div class="versus"><div class="vs-side atk">${card(a,ra,"atk","",res==="a")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${card(d,rb,"def","",res==="d")}</div>${bar}</div>`};
-/** Ruleta del nombre: cada paso del sorteo desliza un nombre nuevo; el último se "fija" con rebote. */
-function slot(kind:"atk"|"def",id:number,last:boolean){
- const r=document.querySelector(`#vs-${kind} .reel`) as HTMLElement|null,b=r?.firstElementChild as HTMLElement|null;if(!r||!b)return;
- sfx.slot(kind,last);const text=nm(lab(id));
- {const nb=document.querySelector(`#vs-${kind} .vs-name`);   // el escudo cambia a la vez que el nombre
-  if(nb){let im=nb.querySelector<HTMLImageElement>(".vs-emb");
-   if(!im){const x=document.createElement("img");im=x;x.className="vs-emb";x.alt="";x.decoding="sync";x.width=32;x.height=32;x.onerror=()=>(window as any).__embFb(x);nb.prepend(x)}
-   im.dataset.n=lab(id);im.style.visibility="";im.src=embUrl(id)}}
- b.textContent=text;b.style.fontSize=nameFs(text);b.classList.remove("tick");void b.offsetWidth;b.classList.add("tick");
- r.classList.toggle("spinning",!last);r.classList.toggle("locked",last);document.getElementById(`vs-${kind}`)?.classList.toggle("locked",last)}
-/** Tirada: el dado nuevo cambia de cara unas cuantas veces mientras rueda y se queda en su valor. */
-function applyDieFace(el:HTMLElement,f:number){
-  const imgs=el.querySelectorAll("img");
-  if(imgs.length) imgs.forEach(im=>im.src=`dados/${f}.png`);
-  else el.innerHTML=dieFace(f)
+const slotAnims:{atk:Animation[];def:Animation[]}={atk:[],def:[]};
+const slotEmbAnims:{atk:Animation|null;def:Animation|null}={atk:null,def:null};
+interface SlotEls{card:HTMLElement|null;r:HTMLElement|null;b:HTMLElement|null;bAlt:HTMLElement|null;nb:Element|null;im:HTMLImageElement|null;cur:number;hasText:boolean}
+const slotEls:{atk:SlotEls;def:SlotEls}={
+ atk:{card:null,r:null,b:null,bAlt:null,nb:null,im:null,cur:0,hasText:false},
+ def:{card:null,r:null,b:null,bAlt:null,nb:null,im:null,cur:0,hasText:false},
+};
+function cancelSlotAnims(kind:"atk"|"def"){
+ const arr=slotAnims[kind];
+ for(let i=0;i<arr.length;i++)arr[i].cancel();
+ arr.length=0;
+ slotEmbAnims[kind]?.cancel();
+ slotEmbAnims[kind]=null;
 }
-
-function animateDice(targetDie?:HTMLElement,tok=SIM.tok):Promise<void>{
-  if(tok!==SIM.tok)return Promise.resolve();
-  const ms=delayMs(420,SIM.speed);
-  const diceEls=targetDie?[targetDie]:Array.from(document.querySelectorAll<HTMLElement>("#pn .die.roll"));
-if(!diceEls.length) return Promise.resolve();
-
-  if(reducedMotion()){
-    diceEls.forEach(el=>{
-      el.classList.remove("roll");
-      const v=+(el.dataset.v||1);
-      applyDieFace(el,v);
-      sfx.dieLock(!!el.closest(".vs-card.atk"));
-    });
-    return Promise.resolve();
+function getSlotEls(kind:"atk"|"def"){
+ const cur=slotEls[kind];
+ if(cur.r?.isConnected&&cur.b?.isConnected&&cur.card?.isConnected)return cur;
+ const card=document.getElementById(`vs-${kind}`);
+ const r=card?.querySelector(".reel") as HTMLElement|null;
+ const b=(r?.firstElementChild as HTMLElement|null)??null;
+ let bAlt=(r?.querySelector(".reel-alt") as HTMLElement|null)??null;
+ if(r&&b&&!bAlt){
+  bAlt=document.createElement("b");
+  bAlt.className="reel-alt";
+  bAlt.setAttribute("aria-hidden","true");
+  r.appendChild(bAlt);
+ }
+ const nb=card?.querySelector(".vs-name")??null;
+ const im=(nb?.querySelector(".vs-emb") as HTMLImageElement|null)??null;
+ cur.card=card;cur.r=r;cur.b=b;cur.bAlt=bAlt;cur.nb=nb;cur.im=im;cur.cur=0;cur.hasText=!!(b?.textContent);
+ return cur;
+}
+/** Ruleta del nombre: tira vertical de dos nodos (saliente sube, entrante entra desde abajo) y rebote al fijarse. */
+function slot(kind:"atk"|"def",id:number,last:boolean,stepMs=120,progress?:number){
+ const els=getSlotEls(kind),{card,r,b,bAlt,nb}=els;if(!r||!b)return;
+ sfx.slot(kind,last,progress);const raw=lab(id),text=nm(raw);
+ const rm=reducedMotion();
+ if(nb){let im=els.im;
+  if(!im||!im.isConnected){const x=document.createElement("img");im=x;x.className="vs-emb";x.alt="";x.decoding="async";x.width=32;x.height=32;x.onerror=()=>(window as any).__embFb(x);nb.prepend(x);els.im=x}
+  if(im.dataset.n!==raw)im.dataset.n=raw;
+  if(im.style.visibility)im.style.visibility="";
+  const nextSrc=embUrl(id);
+  if(im.getAttribute("src")!==nextSrc)im.src=nextSrc;
+  slotEmbAnims[kind]?.cancel();
+  slotEmbAnims[kind]=null;
+  im.classList.remove("swap","lock");
+  if(!rm){
+   if(last){
+    im.classList.add("lock");
+   }else if(typeof im.animate==="function"){
+    const edur=Math.max(45,Math.min(180,Math.round(stepMs*0.85)));
+    slotEmbAnims[kind]=im.animate([{transform:"scale(.86)",opacity:.4},{transform:"none",opacity:1}],{duration:edur,easing:"ease-out"});
+   }else{
+    im.classList.add("swap");
+   }
   }
-
-  // animación de los dados especificados
-  const promises=diceEls.map(el=>new Promise<void>(resolve=>{
-    const v=+(el.dataset.v||1),atk=!!el.closest(".vs-card.atk"),iv=60;
-    if(ms<60){el.classList.remove("roll");applyDieFace(el,v);sfx.dieLock(atk);resolve();return}
-    sfx.dieTick(0);let n=0;
-    const id=setInterval(()=>{
-      if(tok!==SIM.tok){clearInterval(id);resolve();return}
-      applyDieFace(el,1+Math.floor(Math.random()*6));
-      if(++n>=Math.min(7,ms/60)){clearInterval(id);applyDieFace(el,v);sfx.dieLock(atk);resolve()}
-      else sfx.dieTick(n)
-    },iv);
-  }));
-  return Promise.all(promises).then(()=>undefined);
+ }
+ cancelSlotAnims(kind);
+ r.classList.toggle("spinning",!last);r.classList.toggle("locked",last);card?.classList.toggle("locked",last);
+ if(last||rm||!bAlt||typeof b.animate!=="function"){
+  b.textContent=text;b.style.fontSize=nameFs(text);
+  b.style.opacity="";b.style.transform="";b.classList.remove("tick");
+  if(bAlt){bAlt.textContent="";bAlt.style.opacity="0";bAlt.style.transform=""}
+  els.cur=0;els.hasText=true;
+  if(!last&&!rm)b.classList.add("tick");
+  return;
+ }
+ const outEl=els.cur===0?b:bAlt;
+ const inEl=els.cur===0?bAlt:b;
+ const hadPrev=els.hasText;
+ inEl.textContent=text;
+ inEl.style.fontSize=nameFs(text);
+ inEl.style.opacity="1";
+ inEl.style.transform="none";
+ inEl.classList.remove("tick");
+ outEl.classList.remove("tick");
+ els.cur=els.cur===0?1:0;
+ els.hasText=true;
+ const dur=Math.max(45,Math.min(180,Math.round(stepMs*0.92)));
+ const ease="cubic-bezier(.22,.9,.32,1)";
+ if(hadPrev&&outEl.textContent){
+  outEl.style.opacity="1";
+  const aOut=outEl.animate([{transform:"translateY(0)",opacity:.85},{transform:"translateY(-48%)",opacity:0}],{duration:dur,easing:ease,fill:"forwards"});
+  slotAnims[kind].push(aOut);
+ }else{
+  outEl.style.opacity="0";
+ }
+ const aIn=inEl.animate([{transform:"translateY(48%)",opacity:0},{transform:"translateY(0)",opacity:1}],{duration:dur,easing:ease,fill:"forwards"});
+ slotAnims[kind].push(aIn);
 }
+const animateDice=(targetDie?:HTMLElement,tok=SIM.tok,durations?:number[],suspense=false)=>
+  animateDiceUI({targetDie,getTok:()=>SIM.tok,tok,speed:SIM.speed,reducedMotion:reducedMotion(),durations,suspense});
 
-/** Animación de reroll para el dado más bajo (índice 2) de un lado específico */
-async function animateReroll(side:"atk"|"def",newValue:number,tok=SIM.tok){
-  if(tok!==SIM.tok)return;
-  const ms=delayMs(420,SIM.speed);
-  const d=document.querySelector<HTMLElement>(`#pn #vs-${side} .die[data-i="2"]`);
-  if(!d) return;
-  d.dataset.v=String(newValue);
-  d.classList.remove("roll");
-  const reduced=reducedMotion();
-  if(reduced||ms<60){
-    d.classList.remove("reroll-pending");
-    applyDieFace(d,newValue);
-    sfx.dieLock(!!d.closest(".vs-card.atk"));
-    return;
-  }
-  // aviso visual: glow/pulse antes del reroll
-  d.classList.add("reroll-pending");
-  sfx.dieTick(0);
-  await pause(1200,SIM.speed,false,0);
-  if(tok!==SIM.tok)return;
-  d.classList.remove("reroll-pending");
-  void(d.offsetWidth);
-  d.classList.add("roll");sfx.dieTick(0);
-  // animar solo este dado
-  await animateDice(d,tok);
-  if(tok!==SIM.tok)return;
-}
+const animateReroll=(side:BattleSide,newValue:number,dieIndex:number,tok=SIM.tok)=>
+  animateRerollUI({side,newValue,dieIndex,getTok:()=>SIM.tok,tok,speed:SIM.speed,reducedMotion:reducedMotion()});
 const nxt=()=>{setNext(true);return ""};   // el botón vive en #ctl (fuera del lienzo)
 
 /** Como frame() pero retorna una promesa que se resuelve cuando termina la animación de la cámara. */
@@ -879,104 +993,144 @@ const mine = [...G.E.get(winner)!.m];
   const border = candMunis.filter(i => M[i][6].some(j => G.ow[j] === winner));
   const defMunis = [...new Set(neighborMunis(winner))];
 
+const reduced = reducedMotion();
 msg('');
 clearTimeout(pnT);
 setBattleFocus(pack ? { atk: winner, munis: defMunis, outline: true } : { atk: winner, cands, outline: true });
-if (!pack && !reducedMotion()) await new Promise(res => setTimeout(res, 280));
+const winnerEmbReady = reduced ? Promise.resolve(embUrl(winner)) : loadEmb(winner);
+if (!pack && !reduced) await new Promise(res => setTimeout(res, 280));
 if (tok !== SIM.tok) { clearCand(); return null; }
 const pn = $("#pn");
 pn.classList.remove("leave", "enter");
 pn.innerHTML = "";
 const popup = ensureDoblePopup();
-if (!pack) await frameAsync([...mine, ...border], 650);
-if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
 const coin = document.getElementById('doble-coin')!;
-  const tgt = document.getElementById('doble-target')!;
-  const src = embUrl(winner);
-  const im = document.getElementById('doble-face') as HTMLImageElement;
-  im.style.visibility = ''; im.dataset.n = lab(winner); im.src = src;
-  popup.classList.remove('tossing', 'res-cara', 'res-cruz');
-  popup.classList.remove('hidden');
-  tgt.textContent = '';
-  sfx.coin();
-  // Reinicio SIN transición: #doble-popup.hidden sigue renderizado (sim-ui.css usa display:block + opacity:0),
-  // así que quitar la clase de giro hacía que la moneda "rebobinara" animada y el siguiente giro salía cortado.
+const tgt = document.getElementById('doble-target')!;
+const im = document.getElementById('doble-face') as HTMLImageElement;
+const src = await winnerEmbReady;
+if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
+im.decoding = 'async';
+im.style.visibility = ''; im.dataset.n = lab(winner);
+if (im.getAttribute('src') !== src) im.src = src;
+tgt.textContent = '';
+popup.classList.remove('tossing', 'res-cara', 'res-cruz', 'dc-enter');
+coin.style.transition = 'none';
+coin.className = 'coin';
+popup.classList.remove('hidden');
+if (!pack) {
+  await frameAsync([...mine, ...border], 650);
+  if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
+}
+const esCara = simRng() < 0.80;   // 80% de probabilidades de cara
+dobleResultado = esCara ? 'cara' : 'cruz';
+if (reduced) {
   coin.style.transition = 'none';
-  coin.className = 'coin';
-  void coin.offsetWidth;
+  coin.className = 'coin ' + (esCara ? 'coin-flip-cara' : 'coin-flip-cruz');
+} else {
+  popup.classList.add('dc-enter');
+  // Espera al siguiente frame para confirmar el estado inicial sin reflujo forzado (offsetWidth).
+  await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
   coin.style.transition = '';
-  void coin.offsetWidth;
-
-  const esCara = simRng() < 0.80;   // 80% de probabilidades de cara
-  dobleResultado = esCara ? 'cara' : 'cruz';
-  const reduced=reducedMotion();
-  if(reduced){
-    coin.style.transition='none';
-    coin.className='coin '+(esCara?'coin-flip-cara':'coin-flip-cruz');
-    void coin.offsetWidth;
-    coin.style.transition='';
-    void coin.offsetWidth;
-  }else{
-    popup.classList.add('tossing');
-    coin.classList.add(esCara ? 'coin-flip-cara' : 'coin-flip-cruz');
-  }
-await pause(1150,SIM.speed,reduced,250);
-    popup.classList.add(esCara ? 'res-cara' : 'res-cruz');
-  sfx.coinResult(esCara);
-  if (!esCara) {
-    clearCand(); setBattleFocus(null);
-    await pause(1350,SIM.speed,reduced,600);
-    if (tok !== SIM.tok) { hideDoblePopup(); return null; }
-    hideDoblePopup();
-    return "cruz";
-  }
-  await pause(300,SIM.speed,reduced,0);
-  if (tok !== SIM.tok) { hideDoblePopup(); clearCand(); return null; }
-
-  // cara: mismo sorteo que el inicial (secuencia sin repetidos consecutivos, spin/slot + curva exponencial)
-  const target = cands[Math.floor(simRng() * cands.length)];
-  let pool: number[];
-  let finalMuni: number | null = null;
-  if (pack) {
-    const targetMunis = defMunis.filter(i => G.ow[i] === target);
-    const poolMunis = targetMunis.length ? targetMunis : defMunis;
-    finalMuni = poolMunis[Math.floor(Math.random() * poolMunis.length)];
-    pool = defMunis;
-  } else {
-    pool = [...new Set([...cands, target])];
-  }
-  const nSpin = pool.length > 1 ? 10 : 1;
-  const seq: number[] = new Array(nSpin);
-  seq[nSpin - 1] = pack ? finalMuni! : target;
-  for (let k = nSpin - 2; k >= 0; k--) {
-    const o = pool.filter(x => x !== seq[k + 1]);
-    seq[k] = o[Math.floor(Math.random() * o.length)];
-  }
-  tgt.innerHTML = `<div class="dc-fixed"><img class="dc-emb" src="${src}" alt="" width="28" height="28"><span class="dc-who-n">${escH(lab(winner))}</span><span class="dc-verb">conquereix també</span></div><div class="dc-slot" id="doble-slot"></div>`;
-const slotEl = document.getElementById('doble-slot')!;
-  for (let k = 0; k < nSpin; k++) {
-    if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
-    const e = seq[k], last = k === nSpin - 1;
-    if (pack) spinMuniFocus(e); else spinFocus('def', e);
-    sfx.slot('def', last);
-    slotEl.classList.remove('dc-slot-in', 'dc-slot-lock');
-    void slotEl.offsetWidth;
-    if (last) {
-      if (pack) setBattleFocus({ atk: winner, munis: defMunis, spinMuni: finalMuni!, outline: true });
-      else setBattleFocus({ atk: winner, def: target });
-      const sz = G.E.get(target)!.m.size;
-      slotEl.innerHTML = `<b>${escH(lab(target))}</b>${sz > 1 ? ` · ${sz} ${UL().pl}` : ''}`;
-      slotEl.classList.add('dc-slot-lock');
-    } else {
-      slotEl.innerHTML = `<b>${escH(lab(e))}</b>`;
-      slotEl.classList.add('dc-slot-in');
-      await pause(35 * Math.pow(1.3, k), SIM.speed, reduced, 0);
-    }
-  }
-  await pause(650, SIM.speed, reduced, 0);
-  clearCand();
+  sfx.coin();
+  popup.classList.add('tossing');
+  coin.classList.add(esCara ? 'coin-flip-cara' : 'coin-flip-cruz');
+}
+// Sincronizado con la duración real de la moneda (1,4 s en public-ui.css).
+await pause(1400, SIM.speed, reduced, 250);
+if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
+popup.classList.add(esCara ? 'res-cara' : 'res-cruz');
+sfx.coinResult(esCara);
+if (!esCara) {
+  clearCand(); setBattleFocus(null);
+  await pause(1350, SIM.speed, reduced, 600);
   if (tok !== SIM.tok) { hideDoblePopup(); return null; }
-  return target;   // el popup SIGUE visible
+  hideDoblePopup();
+  return "cruz";
+}
+await pause(300, SIM.speed, reduced, 0);
+if (tok !== SIM.tok) { hideDoblePopup(); clearCand(); return null; }
+
+// cara: mismo sorteo fluido que el inicial (requestAnimationFrame, desaceleración monotónica y sin reflujo)
+const target = cands[Math.floor(simRng() * cands.length)];
+let pool: number[];
+let finalMuni: number | null = null;
+if (pack) {
+  const targetMunis = defMunis.filter(i => G.ow[i] === target);
+  const poolMunis = targetMunis.length ? targetMunis : defMunis;
+  finalMuni = poolMunis[Math.floor(Math.random() * poolMunis.length)];
+  pool = defMunis;
+} else {
+  pool = [...new Set([...cands, target])];
+}
+const nSpin = pool.length > 1 ? 10 : 1;
+const seq: number[] = new Array(nSpin);
+seq[nSpin - 1] = pack ? finalMuni! : target;
+for (let k = nSpin - 2; k >= 0; k--) {
+  const o = pool.filter(x => x !== seq[k + 1]);
+  seq[k] = o[Math.floor(Math.random() * o.length)];
+}
+tgt.innerHTML = `<div class="dc-fixed"><img class="dc-emb" src="${src}" alt="" width="28" height="28"><span class="dc-who-n">${escH(lab(winner))}</span><span class="dc-verb">conquereix també</span></div><div class="dc-slot" id="doble-slot"><b id="doble-slot-b"></b></div>`;
+const slotEl = document.getElementById('doble-slot')!;
+const slotB = document.getElementById('doble-slot-b')!;
+let slotAnim: Animation | null = null;
+const stepDelay = (step: number) => {
+  const span = Math.max(1, nSpin - 2), t = Math.min(1, step / span);
+  const eased = t * t * (0.55 + 0.45 * t);
+  return 36 + eased * 240;
+};
+sfx.slotReset();
+if (reduced || nSpin === 1) {
+  if (pack) setBattleFocus({ atk: winner, munis: defMunis, spinMuni: finalMuni!, outline: true });
+  else setBattleFocus({ atk: winner, def: target });
+  sfx.slot('def', true, 1);
+  slotB.textContent = lab(target);
+  slotEl.classList.add('dc-slot-lock');
+} else {
+  await new Promise<void>(resolve => {
+    let k = 0, nextAt = performance.now();
+    const tick = (now: number) => {
+      if (tok !== SIM.tok) { slotAnim?.cancel(); resolve(); return; }
+      if (now >= nextAt) {
+        const e = seq[k], last = k === nSpin - 1, progress = nSpin > 1 ? k / (nSpin - 1) : 1;
+        const nextMs = last ? 0 : stepDelay(k);
+        if (last) {
+          if (pack) setBattleFocus({ atk: winner, munis: defMunis, spinMuni: finalMuni!, outline: true });
+          else setBattleFocus({ atk: winner, def: target });
+        } else if (pack) {
+          spinMuniFocus(e);
+        } else {
+          spinFocus('def', e);
+        }
+        sfx.slot('def', last, progress);
+        slotAnim?.cancel();
+        slotAnim = null;
+        slotB.textContent = lab(last ? target : e);
+        if (last) {
+          slotEl.classList.add('dc-slot-lock');
+          resolve();
+          return;
+        }
+        if (typeof slotB.animate === 'function') {
+          const dur = Math.max(45, Math.min(180, Math.round(nextMs * 0.9)));
+          slotAnim = slotB.animate(
+            [{ transform: 'translateY(38%)', opacity: 0.15 }, { transform: 'translateY(0)', opacity: 1 }],
+            { duration: dur, easing: 'cubic-bezier(.22,.9,.32,1)' }
+          );
+        }
+        k++;
+        nextAt = Math.max(now + 16, nextAt + delayMs(nextMs, SIM.speed));
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+if (tok !== SIM.tok) { clearCand(); hideDoblePopup(); return null; }
+await pause(650, SIM.speed, reduced, 0);
+clearCand();
+if (tok !== SIM.tok) { hideDoblePopup(); return null; }
+return target;   // el popup SIGUE visible
 }
 
 /** Oculta el popup de conquista doble. */
@@ -1181,16 +1335,56 @@ function spin(c:number[],fin:number,cls:string,cb:()=>void){const kind:"atk"|"de
  const emp=(i:number)=>kind==="atk"?i:G.ow[i];
  // Secuencia del sorteo (de imperios, no de municipios: dos fronteras del mismo imperio mostrarían el mismo nombre).
  // Se construye de atrás adelante desde el resultado final: dos slots consecutivos nunca son el mismo (a,b,a,c,a,c ✔ · a,b,c,c,c ✖).
-  const fe=emp(fin),pool=[...new Set([...c.map(emp),fe])],n=pool.length>1?10:1,seq:number[]=new Array(n);
+  const fe=emp(fin),pool=[...new Set([...c.map(emp),fe])];
+  const n=pool.length>1?(kind==="atk"?(pool.length>=6?15:12):11):1;
+  const seq:number[]=new Array(n);
   seq[n-1]=fe;for(let k=n-2;k>=0;k--){const o=pool.filter(x=>x!==seq[k+1]);seq[k]=o[Math.floor(Math.random()*o.length)]}
-  let k=0;
-  const go=()=>{const e=seq[k];spinFocus(kind,e);k++;slot(kind,e,k===n);
-if(k<n)T(go,reducedMotion()?0:35*Math.pow(1.3,k));else T(cb,reducedMotion()?0:450)};
+  const stepDelay=(step:number)=>{
+   const span=Math.max(1,n-2),t=Math.min(1,step/span);
+   // Curva de desaceleración monotónica sin saltos bruscos al final.
+   const eased=t*t*(0.55+0.45*t);
+   return kind==="atk"?62+eased*310:68+eased*340;
+  };
+  const tok=SIM.tok;
+  const run=()=>{
+   if(tok!==SIM.tok)return;
+   sfx.slotReset();
+   if(reducedMotion()||n===1){
+    const last=seq[n-1];
+    spinFocus(kind,last);
+    slot(kind,last,true,0,1);
+    T(cb,0);
+    return;
+   }
+   let k=0,nextAt=performance.now();
+   const tick=(now:number)=>{
+    if(tok!==SIM.tok)return;
+    if(now>=nextAt){
+     const e=seq[k],nextMs=k<n-1?stepDelay(k):0,progress=n>1?k/(n-1):1;
+     spinFocus(kind,e);
+     k++;
+     slot(kind,e,k===n,nextMs,progress);
+     if(k<n){
+      nextAt=Math.max(now+16,nextAt+delayMs(nextMs,SIM.speed));
+     }else{
+      T(cb,450);
+      return;
+     }
+    }
+    requestAnimationFrame(tick);
+   };
+   requestAnimationFrame(tick);
+  };
   // Precarga (y decodifica) todos los escudos del sorteo antes de empezar: así salen a la vez que el nombre, sin parpadeo ni errores.
-  // Con la caché del navegador es instantáneo; en red lenta se espera como máximo 1,5 s (los que falten usan el escudo generado).
+  // Si ya están todos cacheados se arranca al instante sin crear temporizadores extra.
   // Con movimiento reducido se omite la precarga para no retrasar el sorteo.
-  const ready=reducedMotion()?Promise.resolve():Promise.race([Promise.all([...new Set(seq)].map(loadEmb)),new Promise(r=>setTimeout(r,delayMs(1500,SIM.speed)))]);
-  ready.then(()=>T(go,0))}
+  const uniq=[...new Set(seq)];
+  const missing=reducedMotion()?[]:uniq.filter(id=>!embFinal.has(emblemUrl(id)));
+  if(!missing.length){run();return}
+  let done=false;
+  const finish=()=>{if(done)return;done=true;clearTimeout(timer);run()};
+  const timer=setTimeout(finish,delayMs(1500,SIM.speed));
+  Promise.all(missing.map(loadEmb)).then(finish)}
 function loop(fx?:{a:number,d:number}){
   if(libreGuard())return;
   setNext(false);closeRank();
@@ -1206,53 +1400,59 @@ function loop(fx?:{a:number,d:number}){
   }
   dobleConquista = (G.round % 3 === doblePos);
   const a=fx&&fr.has(fx.a)?fx.a:ids[Math.floor(simRng()*ids.length)];
+ // Precarga anticipada de los escudos candidatos del defensor en segundo plano durante el sorteo del atacante y el zoom.
+ if(!reducedMotion()){const pre=new Set<number>(fr.get(a)!.map(j=>G.ow[j]!));pre.forEach(id=>{if(!embFinal.has(emblemUrl(id)))loadEmb(id)})}
  msg(vsCards(null,null,[],[]));
  if(hookPending){hookPending=false;showHook()}
- spin(ids,a,"rl",()=>{setBattleFocus({atk:a,cands:fr.get(a)!.map(j=>G.ow[j]!)});frame([...G.E.get(a)!.m,...fr.get(a)!]);msg(vsCards(a,null,[],[]));
+ spin(ids,a,"rl",()=>{setBattleFocus({atk:a,cands:fr.get(a)!.map(j=>G.ow[j]!)});const tokA=SIM.tok;frame([...G.E.get(a)!.m,...fr.get(a)!],550);msg(vsCards(a,null,[],[]));
   const l=fr.get(a)!,d=fx&&l.includes(fx.d)?fx.d:l[Math.floor(simRng()*l.length)];
-  T(()=>spin(l,d,"rd",()=>{setBattleFocus({atk:a,def:G.ow[d]});frame([...G.E.get(a)!.m,...G.E.get(G.ow[d])!.m]);battle(a,G.ow[d])}),reducedMotion()?0:280)})}
-function battle(a:number,d:number){const tok=SIM.tok;snapBat=takeSnap();snapBat.a=a;snapBat.d=d;setRedo();rerollSide={atk:false,def:false};if(G.mode==="l")dobleConquista=false;G.round++;showContact(a,d);const A=G.E.get(a)!,B=G.E.get(d)!,die=()=>1+Math.floor(simRng()*6),mu=empMult;
-  const roll=(x:number,y:number)=>[die(),die(),die()].sort((u,v)=>v-u);
-  const am=mu(A),dm=mu(B);let ra:number[],rb:number[];let sa0:number,sb0:number;
-  do{ra=roll(A.pop,B.pop);rb=roll(B.pop,A.pop);sa0=ra.reduce((u,v)=>u+v,0)*am;sb0=rb.reduce((u,v)=>u+v,0)*dm}while(sa0===sb0);
+  if(tokA!==SIM.tok)return;
+  spin(l,d,"rd",()=>{setBattleFocus({atk:a,def:G.ow[d]});const tok=SIM.tok;frame([...G.E.get(a)!.m,...G.E.get(G.ow[d])!.m],450).then(camIdle).then(()=>{if(tok===SIM.tok)battle(a,G.ow[d])})})})}
+function battle(a:number,d:number){const tok=SIM.tok;snapBat=takeSnap();snapBat.a=a;snapBat.d=d;setRedo();rerollSide={atk:false,def:false};if(G.mode==="l")dobleConquista=false;G.round++;showContact(a,d);const A=G.E.get(a)!,B=G.E.get(d)!,mu=empMult;
+  const am=mu(A),dm=mu(B);const {ra,rb}=rollBattleDice(am,dm,simRng);
   let ta=0,tb=0;
   const step=async(k:number)=>{
+    if(tok!==SIM.tok)return;
     if(k<3){
+      const prevDiff=Math.abs(ta*am-tb*dm);
+      const suspense=k===2&&prevDiff<=4;
       ta+=ra[k];tb+=rb[k];
       contactLevel(k);
+      // Muestra el dado k girando sin revelar aún su valor en vs-sum / vs-bar
+      msg(vsCards(a,d,ra.slice(0,k+1),rb.slice(0,k+1),undefined,false,false,k));
+      await animateDice(undefined,tok,undefined,suspense);
+      if(tok!==SIM.tok)return;
+      // Al fijarse el dado, actualiza vs-sum y vs-bar
       msg(vsCards(a,d,ra.slice(0,k+1),rb.slice(0,k+1)));
-      // paso 2 con posible reroll: esperar a que termine la tirada normal antes de decidir
       if(k===2){
-        const atkWeak=A.pop*30<=B.pop, defWeak=B.pop*30<=A.pop;
-        const atkLosing=ta*am<tb*dm, defLosing=tb*dm<ta*am;
-        if((atkWeak&&atkLosing)||(defWeak&&defLosing)){
-          await animateDice(undefined,tok);  // tirada normal completa antes del reroll
-          const side=atkWeak&&atkLosing?"atk":"def";
+        const side=shouldReroll(A.pop,B.pop,ta,tb,am,dm);
+        if(side){
           rerollSide[side]=true;
-          const rr=die();
-          if(side==="atk"){if(rr>ra[2]){ra[2]=rr;ta=ra.reduce((u,v)=>u+v,0)}}
-          else{if(rr>rb[2]){rb[2]=rr;tb=rb.reduce((u,v)=>u+v,0)}}
-          await animateReroll(side, side==="atk"?ra[2]:rb[2],tok);
+          const rolls=side==="atk"?ra:rb;
+          const {minIdx,newValue,improved}=applyReroll(rolls,simRng);
+          await animateReroll(side,newValue,minIdx,tok);
           if(tok!==SIM.tok)return;
-          // pausa mínima antes de la animación de resultado
+          if(improved){
+            if(side==="atk"){ta=ra.reduce((u,v)=>u+v,0)}
+            else{tb=rb.reduce((u,v)=>u+v,0)}
+            msg(vsCards(a,d,ra,rb));
+          }
           await pause(500,SIM.speed,reducedMotion(),0);
           if(tok!==SIM.tok)return;
           const sa=ta*am,sb=tb*dm;
-          if(sa===sb){
-            const win=A.pop>=B.pop;
-            resolveBattle(win);
-          }else{
-            resolveBattle(sa>sb);
-          }
+          resolveBattle(sa===sb?A.pop>=B.pop:sa>sb);
           return;
         }
+        const diff=Math.abs(ta*am-tb*dm);
+        if(diff===0){const vc=document.querySelector("#msg .vs");if(vc){vc.classList.remove("shake");void(vc as HTMLElement).offsetWidth;vc.classList.add("shake")}}
+        await pause(diff<=2?350:200,SIM.speed,reducedMotion(),0);
+        if(tok!==SIM.tok)return;
+        step(3);
+        return;
       }
-      // pasos 0,1 y paso 2 sin reroll: animación normal (fire-and-forget, misma velocidad que antes)
-      animateDice(undefined,tok);
-const diff=Math.abs(ta*am-tb*dm),wait=k===2&&diff<=2?950:800;
-        if(k===2&&diff===0){const vc=document.querySelector("#msg .vs");if(vc){vc.classList.remove("shake");void(vc as 
-HTMLElement).offsetWidth;vc.classList.add("shake")}}
-        T(()=>step(k+1),reducedMotion()?0:delayMs(wait,SIM.speed));
+      await pause(180,SIM.speed,reducedMotion(),0);
+      if(tok!==SIM.tok)return;
+      step(k+1);
     }else{
       const sa=ta*am,sb=tb*dm;
       resolveBattle(sa>sb);
@@ -1406,12 +1606,3 @@ if (typeof ResizeObserver !== "undefined") {
     });
   }).observe(pnEl);
 }
-
-
-
-
-
-
-
-
-

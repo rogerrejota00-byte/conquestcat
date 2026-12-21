@@ -17,8 +17,8 @@
   --tx:#f5f7fa; --mu:#93a0b6; --st:#33405a; --line:rgba(255,255,255,.09);
   --ac:#fcc419; --ok:#35d07f; --ko:#e8323c; --fr:#19dff5;
   --atk:#19f0ff; --def:#ff4a3d;
-  --hl-atk:#ffffff; --hl-def:#fcc419; --hl-width:6px; --hl-filter:drop-shadow(0 0 6px currentColor);
-  --dim-emb-filter:saturate(0.18) brightness(0.65); --dim-emb-opacity:0.4;
+  --hl-atk:#ffffff; --hl-def:#fcc419; --hl-width:6px; --hl-filter:none;
+  --dim-emb-filter:none; --dim-emb-opacity:0.3;
   --r:16px; --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --tt-top:0; --tt-bottom:0; --tt-left:0; --tt-right:0; --tt-scale:1;   /* márgenes de seguridad (los fija applyTT) */
   color-scheme:dark;
@@ -170,7 +170,7 @@ button.g{background:var(--surf);color:var(--tx);box-shadow:inset 0 0 0 1px var(-
 
 /* ---------- 7. Modo TikTok ---------- */
 body.tiktok #frame{width:min(100cqw,calc(100cqh * 9 / 16));height:auto;aspect-ratio:9/16;padding-top:0;
-  box-shadow:0 0 0 1px var(--line)}
+  box-shadow:0 0 0 1px #ff0000;}
 body.tiktok #pn>*{zoom:var(--tt-scale)}
 
 /* PANEL ARRIBA (zona de ancho completo). Debajo de las pestañas de TikTok (~9 %) y por encima de la columna de botones (~42 %).
@@ -272,11 +272,14 @@ body.tt-guide #ttguide{display:block}
 
 /* ---------- Foco en el duelo y frontera disputada ---------- */
 /* atenuado = gris apagado (relleno y borde reales del municipio, no un filtro) */
-#g path.dim{filter:saturate(0.18) brightness(0.65)!important;pointer-events:none}
-path.bdim{filter:saturate(0.18) brightness(0.65)!important}   /* opaco: se desatura y oscurece, nunca transparente */
-path.contact.core{animation:ct-core var(--cp,1.3s) ease-in-out infinite alternate}
-@keyframes ct-core{from{stroke-opacity:.2}to{stroke-opacity:.7}}
+#g path.dim{pointer-events:none}   /* el color atenuado lo pone dimHex(): sin filtros por municipio */
+path.bdim{stroke-opacity:.3!important}   /* opaco: se desatura y oscurece, nunca transparente */
+/* sin latido infinito: animar dentro del SVG obliga a repintar el mapa entero en cada frame */
+path.contact.core{stroke-opacity:.6!important}
+/* los municipios cambian de color al instante: cientos de transiciones a la vez dan tirones */
+#g path{transition:none}
 g.burst path.contact{animation:ct-burst .4s ease-out forwards}
+@media (prefers-reduced-motion:reduce){g.burst path.contact{animation:none}}
 @keyframes ct-burst{0%{stroke-opacity:.7}100%{stroke-opacity:0}}
 
 

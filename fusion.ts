@@ -252,13 +252,14 @@ function empireVisible(c: FusionCtx, id: number, view: { x: number; y: number; w
   }
   return false;
 }
-export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: number; h: number }, opts: { scale?: number; maxSingles?: number } = {}) {
+export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: number; h: number }, opts: { scale?: number; maxSingles?: number; focusIds?: Set<number> } = {}) {
   ensureIds(c);
   const k = opts.scale ?? c.scale(), cand: number[] = [];
+  const focus = opts.focusIds;
   for (const id of c.empires()) {
     if (c.members(id).size > 1) {
       if (!empireVisible(c, id, view)) { if (embs.has(id) && !busy.has(id)) removeEmb(id); continue; }
-      if (!embs.has(id) && !busy.has(id)) refreshEmblem(c, id);
+      if (!embs.has(id) && !busy.has(id) && (!focus || focus.has(id))) refreshEmblem(c, id);
       continue;
     }
     const m = c.M[id], r = m[10];
@@ -269,14 +270,17 @@ export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: numbe
   cand.sort((a, b) => c.M[b][10] - c.M[a][10]);
   const want = new Set(cand.slice(0, opts.maxSingles ?? MAX_SINGLES));
   for (const id of [...singles.keys()]) if (!want.has(id)) dropSingle(id);
+  let fresh = 0;
+  want.forEach(id => { if (!singles.has(id) && (!focus || focus.has(id))) fresh++; });
+  const fade = !reduced() && fresh <= 20;   // muchos a la vez (zoom out): sin fundido, para no lanzar decenas de animaciones
   want.forEach(id => {
     if (singles.has(id)) return;
+    if (focus && !focus.has(id)) return;   // no crear escudos fuera del foco de batalla
     const m = c.M[id], s = m[10] * 1.84;
     const img = acquireSingle(c, id, m[8] - s / 2, m[9] - s / 2, s);
     if (img.parentNode !== c.emb) c.emb.appendChild(img);
     singles.set(id, img);
-    if (reduced()) img.style.opacity = String(SINGLE_OPACITY);
-    else animate(img, [{ opacity: 0 }, { opacity: SINGLE_OPACITY }], { duration: 220 });
+    if (fade) animate(img, [{ opacity: 0 }, { opacity: SINGLE_OPACITY }], { duration: 220 });
   });
   applyEmblemFocus();
 }
@@ -350,7 +354,8 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   e.pos = layout(c, merged);
   e.clip.innerHTML = uses(merged);
   // máscara temporal (mask-type:alpha): lo que ya era del ganador (si ya tenía escudo grande) + la MISMA marea que el color
-  const mask = el("mask", { id: "fm" + id, maskUnits: "userSpaceOnUse", x: -1e5, y: -1e5, width: 3e5, height: 3e5, style: "mask-type:alpha" }, c.defs);
+  const mb = box(c, merged), pad = Math.max(mb.w, mb.h) * 0.5 + 10;   // máscara ajustada al territorio: mucho menos que rasterizar
+  const mask = el("mask", { id: "fm" + id, maskUnits: "userSpaceOnUse", x: mb.x - pad, y: mb.y - pad, width: mb.w + 2 * pad, height: mb.h + 2 * pad, style: "mask-type:alpha" }, c.defs);
   mask.innerHTML = (hadBig ? uses(j.kept) : "") + `<path d="${border}" style="${PS}stroke:#fff;stroke-width:0"/>`;
   const wave = mask.lastElementChild as SVGPathElement;
   e.inner.setAttribute("mask", `url(#fm${id})`);
