@@ -215,7 +215,7 @@ interface TTCfg{on:boolean;top:number;bottom:number;left:number;right:number;sca
 const TT_PRESETS:Record<string,Partial<TTCfg>>={
  std:{top:9,bottom:12,left:3,right:14,scale:100,pos:"bottom"},      // mapa 50 % arriba · panel 50 % abajo · 12 % libre para cuenta y descripción · botones 14 % dcha.
  big:{top:8,bottom:11,left:2,right:13,scale:92,pos:"bottom"}};       // tarjetas algo más pequeñas
-const TT_DEF:TTCfg={on:false,top:9,bottom:12,left:6,right:14,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:0,cardsY:-3,pnX:0,pnY:0,kEmb:100,kName:100,kChip:100,kDie:100,kSum:100,kGap:100};
+const TT_DEF:TTCfg={on:false,top:9,bottom:12,left:6,right:14,scale:100,pos:"bottom",hud:true,nav:true,guide:false,seen:false,split:50,hudY:0,cardsY:-3,pnX:0,pnY:0,kEmb:100,kName:100,kChip:100,kDie:95,kSum:100,kGap:100};
 /** Herramientas de desarrollo (TikTok, episodio inicial…): solo con `vite dev` o VITE_DEV_TOOLS=true. En el build público quedan desactivadas. */
 const DEV_TOOLS:boolean=import.meta.env.DEV||import.meta.env.VITE_DEV_TOOLS==="true";
 if(!DEV_TOOLS)document.querySelectorAll<HTMLElement>("[data-dev]").forEach(e=>e.style.display="none");
