@@ -79,7 +79,7 @@ export function rollBattleDice(am: number, dm: number, rng: () => number): { ra:
     rb = roll3();
     sa0 = ra.reduce((u, v) => u + v, 0) * am;
     sb0 = rb.reduce((u, v) => u + v, 0) * dm;
-  } while (sa0 === sb0);
+  } while (Math.round(sa0 * 10) === Math.round(sb0 * 10));
   return { ra, rb };
 }
 

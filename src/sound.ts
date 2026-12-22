@@ -201,33 +201,26 @@ export const sfx = {
     lastTick = 0;
   },
 
-  /** Ruleta del nombre: un «tic» grave por paso; al fijarse, un golpe distinto para atacante y defensor. */
+  /** Ruleta de feria: «clac» de madera en cada paso y, al fijarse, golpe lleno con acorde mayor cálido. */
   slot(kind: "atk" | "def", last: boolean, progress?: number) {
     if (turbo() && !last) return;
     if (!last) {
       const now = performance.now();
       if (now - lastTick < (fast() ? 45 : 22)) return;
       lastTick = now;
-      const p = progress !== undefined ? Math.max(0, Math.min(1, progress)) : Math.min(tickN++, 16) / 16;
-      const base = kind === "atk" ? 230 : 190;
-      const span = kind === "atk" ? 80 : 65;
-      // Al frenar (p -> 1) el tic baja ligeramente de tono y gana un punto de cuerpo para acompañar la desaceleración.
-      const f = base - p * span + Math.random() * 14;
-      const vol = 0.16 + p * 0.08;
-      tone(f, 0.065 + p * 0.025, { type: "triangle", vol });
-      noise(0.022, { vol: 0.045 + p * 0.03, freq: kind === "atk" ? 980 - p * 220 : 820 - p * 220, type: "lowpass" });
+      const p = progress !== undefined ? Math.max(0, Math.min(1, progress)) : Math.min(tickN, 16) / 16;
+      // clic-clac: dos alturas alternas, como la lengüeta saltando entre clavijas
+      const f = (tickN++ % 2 ? 392 : 440) * (kind === "atk" ? 1 : 0.89) * (0.985 + Math.random() * 0.03);
+      tone(f, 0.04 + p * 0.035, { type: "triangle", vol: 0.17 + p * 0.1, a: 0.002, to: f * 0.86 });
+      noise(0.016, { vol: 0.1 + p * 0.06, freq: f * 2.6, q: 3.5 });          // madera
+      tone(f / 3, 0.045, { vol: 0.07 + p * 0.07, a: 0.002 });                // cuerpo
       return;
     }
     tickN = 0;
-    if (kind === "atk") {           // atacante: golpe medio + campana cálida ascendente
-      tone(100, 0.22, { type: "sine", vol: 0.42, to: 55 });
-      tone(N.A3, 0.3, { type: "triangle", vol: 0.28, at: 0.02 });
-      tone(N.E4, 0.42, { type: "sine", vol: 0.2, at: 0.08 });
-    } else {                        // defensor: golpe muy grave + campana oscura
-      tone(70, 0.34, { type: "sine", vol: 0.55, to: 36 });
-      tone(N.D4 / 2, 0.4, { type: "triangle", vol: 0.28, at: 0.02 });
-      tone(N.A3 / 2, 0.55, { type: "sine", vol: 0.22, at: 0.08 });
-    }
+    const chord = kind === "atk" ? [N.C4, N.E4, N.G4, N.C5] : [N.G3, N.C4, N.E4, N.G4];
+    noise(0.04, { vol: 0.22, freq: 900, q: 2.5 });                            // clac final
+    tone(130, 0.18, { vol: 0.35, to: 70 });
+    chord.forEach((f, i) => tone(f, i === 3 ? 0.55 : 0.28, { type: "triangle", vol: 0.2, at: 0.03 + i * 0.065, wet: 0.2 }));
   },
 
   /**

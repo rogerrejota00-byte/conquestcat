@@ -1,80 +1,26 @@
-/* ============================================================
-   Conquesta Catalunya · style.css  (v2 · pensado para TikTok)
-   Estructura:  #app > ( #frameWrap > #frame > svg#map + #hd + #pn + #ttguide )  +  #ctl (botones, fuera del lienzo)
-   Las tarjetas de la simulación viven en sim-ui.css.
-
-   ESTRUCTURA PARA TIKTOK (lienzo 9:16): reparto 60 / 40
-     · 0–60 %     MAPA (constante MAP_FR en main.ts; el HUD y el buscador de TikTok quedan sobre su parte alta)
-     · 60–88 %    PANEL de batalla: transparente con difuminado progresivo
-     · 88–100 %   libre: cuenta y descripción de TikTok (el único margen bajo las tarjetas)
-     · derecha    14 % de ancho, de 48 % a 90 % de alto → columna de botones
-   Valores por defecto (main.ts, TT_DEF): top 9 · bottom 12 · left 3 · right 14 · panel abajo.
-   ============================================================ */
-
-/* ---------- 1. Tokens ---------- */
-:root{
-  --bg:#060a14; --pn:#121927; --surf:#1b2433; --cell:#1d2738;
+:root{--bg:#060a14; --pn:#121927; --surf:#1b2433; --cell:#1d2738;
   --tx:#f5f7fa; --mu:#93a0b6; --st:#33405a; --line:rgba(255,255,255,.09);
-  --ac:#fcc419; --ok:#35d07f; --ko:#e8323c; --fr:#19dff5;
-  --atk:#19f0ff; --def:#ff4a3d;
+  --ac:#fcc419; --ok:#35d07f; --ko:#da121a; --fr:#fcc419;
+  --atk:#fcc419; --def:#da121a;
   --hl-atk:#ffffff; --hl-def:#fcc419; --hl-width:6px; --hl-filter:none;
   --dim-emb-filter:none; --dim-emb-opacity:0.3;
   --r:16px; --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
-  --tt-top:0; --tt-bottom:0; --tt-left:0; --tt-right:0; --tt-scale:1;   /* márgenes de seguridad (los fija applyTT) */
-  color-scheme:dark;
-}
-:root[data-theme="light"]{
-  --bg:#eef2f8; --pn:#ffffff; --surf:#f1f5f9; --cell:#d5dfee;
+  --tt-top:0; --tt-bottom:0; --tt-left:0; --tt-right:0; --tt-scale:1;   
+  color-scheme:dark;}
+:root[data-theme="light"]{--bg:#eef2f8; --pn:#ffffff; --surf:#f1f5f9; --cell:#d5dfee;
   --tx:#10141c; --mu:#64748b; --st:#fff; --line:rgba(16,20,28,.1);
-  --ac:#e0a21a; --fr:#19c9de; color-scheme:light;
-}
-
-/* ---------- 2. Base y layout ---------- */
+  --ac:#fcc419; --fr:#fcc419; color-scheme:light;}
 *{box-sizing:border-box}
 html{height:100%;background:#000;scroll-padding-top:var(--safe-t)}
 body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--tx);
   font:15px/1.4 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;
   overflow:hidden;user-select:none;-webkit-user-select:none}
 #app{height:100%;display:flex;flex-direction:column}
-
 #frameWrap{flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;container-type:size}
-
-/* Lienzo: fondo "océano" con viñeta + malla de puntos muy sutil para dar profundidad al mapa */
 #frame{position:relative;width:100%;height:100%;overflow:hidden;container-type:inline-size;
   padding-top:var(--safe-t);
-  background:
-    radial-gradient(70% 42% at 92% 52%,rgba(30,150,205,.2) 0%,transparent 72%),        /* Mediterrani: llum marina a llevant */
-    radial-gradient(75% 40% at 10% 6%,rgba(218,18,31,.12) 0%,transparent 70%),         /* toc vermell senyera */
-    repeating-radial-gradient(circle at 74% 50%,transparent 0 28px,rgba(170,205,255,.04) 28px 29px),   /* corbes de nivell cartogràfiques */
-    radial-gradient(130% 95% at 50% 42%,#102447 0%,var(--bg) 76%)}
+  background:var(--bg)}
 #map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-
-/* HUD: píldora de cristal con borde degradado */
-#hd{position:absolute;z-index:3;top:calc(var(--tt-top) * 1% + var(--safe-t) + 10px);
-  left:calc(var(--tt-left) * 1%);right:calc(var(--tt-right) * 1%);margin:0 auto;width:max-content;max-width:calc(100% - 20px);
-  display:none;align-items:center;gap:8px;padding:7px 16px;border-radius:99px;
-  background:linear-gradient(180deg,rgba(24,32,48,.78),rgba(12,17,28,.7));
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  border:1px solid rgba(255,255,255,.16);
-  box-shadow:0 8px 28px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.1);
-  font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-body.playing #hd{display:flex}
-#hd b{color:var(--ac);text-shadow:0 0 12px rgba(252,196,25,.45)}
-#hd #h2::before{content:"·";margin-right:8px;color:var(--mu)}
-
-/* Tarjetas: flotan sobre el mapa dentro de los márgenes de seguridad.
-   --pn-r = margen derecho del panel (por defecto el de seguridad de TikTok). */
-#pn{--pn-r:calc(var(--tt-right) * 1% + 10px);
-  position:absolute;z-index:3;pointer-events:none;
-  left:calc(var(--tt-left) * 1% + 10px);right:var(--pn-r);bottom:calc(var(--tt-bottom) * 1% + 10px)}
-#pn>*{pointer-events:auto}
-#pn:empty{display:none}
-#pn small{color:var(--mu)}
-#pn:not(:has(.versus)){padding:10px 14px;border-radius:var(--r);background:rgba(14,20,32,.82);
-  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);
-  box-shadow:0 8px 24px rgba(0,0,0,.35)}
-
-/* Controles (fuera del lienzo) */
 #ctl{display:none;flex:none;flex-direction:column;align-items:center;gap:6px;padding:8px 10px calc(8px + var(--safe-b))}
 body.sim #ctl{display:flex}
 #nx{margin:0;padding:12px 26px;font-size:15px;box-shadow:0 6px 22px rgba(252,196,25,.28)}
@@ -83,36 +29,15 @@ body.tiktok #nx{display:none!important}
 #simnav{display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
 #simnav.on{display:flex}
 #simnav button{margin:0;padding:7px 12px;font-size:13px;border-radius:10px}
-
-/* ---------- 3. Mapa ---------- */
-/* Territorios: relleno con degradado de brillo por capas (sombra suave + borde claro) para que "floten" */
 path{fill:var(--cell);stroke:var(--st);stroke-width:.7;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;
   transition:fill .4s,opacity .4s,stroke .4s,filter .4s}
-path.fr{fill:var(--fr);stroke:rgba(255,255,255,.55);filter:drop-shadow(0 0 5px rgba(25,223,245,.55))}
-path.own{fill:var(--ac);stroke:#fff3c9;stroke-width:1;filter:drop-shadow(0 0 6px rgba(252,196,25,.5))}
-path.lost{fill:var(--ko);stroke:#ffd0d5;filter:drop-shadow(0 0 5px rgba(232,50,60,.5))}
-path.sel{stroke:#fff;stroke-width:2.8;filter:drop-shadow(0 0 9px rgba(255,255,255,.85))}
-path.pop{animation:cq .9s ease-out}
-path.fi{animation:fi .6s ease-out}
-path.fr:not(.pop){animation:pu 1.8s ease-in-out infinite}
-@keyframes cq{0%{fill:#fff;stroke:#fff;stroke-width:6;filter:drop-shadow(0 0 16px #fff)}100%{stroke-width:.7}}
-@keyframes pu{50%{filter:brightness(.7) drop-shadow(0 0 5px rgba(25,223,245,.55))}}
-@keyframes fi{from{filter:brightness(.5)}to{filter:none}}
-.neon-glow{animation:neon-pulse 1.2s ease-in-out infinite alternate}
-@keyframes neon-pulse{from{opacity:.55}to{opacity:1}}
-@keyframes rl{0%{transform:rotate(-200deg) scale(.3);opacity:0}100%{transform:none;opacity:1}}
-.dice{display:inline-block;animation:rl .45s ease-out}
-
-/* ---------- 4. Botones ---------- */
 button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;margin:8px 8px 0 0;
-  background:linear-gradient(180deg,#ffd84a,var(--ac));color:#10131c;cursor:pointer;transition:transform .12s,filter .12s}
+  background:var(--ac);color:#10131c;cursor:pointer;transition:transform .12s,filter .12s}
 button:active{transform:scale(.97);filter:brightness(.95)}
 button.g{background:var(--surf);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line)}
-
-/* ---------- 5. Menú ---------- */
 #menu{position:fixed;inset:0;z-index:20;overflow:auto;
   padding:calc(var(--safe-t) + 22px) 16px calc(var(--safe-b) + 22px);
-  background:radial-gradient(110% 70% at 50% 0%,#1a2742 0%,var(--bg) 62%)}
+  background:var(--bg)}
 .menu-in{max-width:480px;margin:0 auto}
 #menu h1{margin:6px 0 2px;font-size:28px;letter-spacing:.5px}
 #menu h1 span{color:var(--ac)}
@@ -129,78 +54,17 @@ button.g{background:var(--surf);color:var(--tx);box-shadow:inset 0 0 0 1px var(-
 #menu details{margin-top:14px;color:var(--mu);font-size:13px}
 #menu summary{cursor:pointer}
 #note p{margin:8px 0;color:var(--mu)}
-
-
-
-/* moneda: lanzamiento (sube y baja), giro 3D, sombra que respira y rayos de luz detrás */
-.coin-wrapper{position:relative;margin:calc(var(--u) * 4.5) 0 calc(var(--u) * 2);height:calc(var(--cs) + 22px)}
-.coin-glow{position:absolute;left:50%;top:calc(var(--cs) / 2);width:calc(var(--cs) * 2.3);height:calc(var(--cs) * 2.3);
-  margin:calc(var(--cs) * -1.15) 0 0 calc(var(--cs) * -1.15);border-radius:50%;
-  background:repeating-conic-gradient(from 0deg,rgba(252,196,25,.3) 0 7deg,transparent 7deg 18deg);
-  -webkit-mask-image:radial-gradient(circle,#000 0,transparent 66%);mask-image:radial-gradient(circle,#000 0,transparent 66%);
-  animation:dp-rays 9s linear infinite}
-.coin-toss{position:relative;width:var(--cs);height:var(--cs);margin:0 auto;perspective:640px;transform-style:preserve-3d}
-.tossing .coin-toss{animation:coin-toss 1.7s cubic-bezier(.3,.6,.4,1) both}
-.coin-shadow{position:absolute;left:50%;bottom:0;width:calc(var(--cs) * .78);height:12px;margin-left:calc(var(--cs) * -.39);border-radius:50%;
-  background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)}
-.tossing .coin-shadow{animation:coin-shadow 1.7s cubic-bezier(.3,.6,.4,1) both}
-.coin{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.15s cubic-bezier(.16,.84,.24,1)}
-.coin-face{position:absolute;inset:0;border-radius:50%;-webkit-backface-visibility:hidden;backface-visibility:hidden;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:900;color:#4a2f00;
-  box-shadow:inset 0 0 0 3px rgba(255,255,255,.4),inset 0 0 0 6px rgba(0,0,0,.18),inset 0 -8px 16px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.45)}
-.coin-face span{font-size:clamp(10px,3.2cqw,14px);letter-spacing:.18em}
-.coin-face img{width:42%;height:42%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
-.coin-front{transform:rotateY(0deg);background:radial-gradient(circle at 32% 26%,#fff3bf 0,#fcc419 32%,#d9971a 68%,#8f5d08 100%)}
-.coin-back{transform:rotateY(180deg);color:#25324a;
-  background:radial-gradient(circle at 32% 26%,#ffffff 0,#dbe4f2 32%,#95a8c6 68%,#566884 100%)}
-.coin-back i{font-style:normal;font-size:clamp(26px,9cqw,42px);line-height:1}
-.coin-flip-cara{transform:rotateY(1800deg)}
-.coin-flip-cruz{transform:rotateY(1980deg)}
-.coin-resultado{height:1.5em;font-weight:900;font-size:clamp(20px,6.6cqw,30px);letter-spacing:.1em;line-height:1.5}
-.coin-resultado:not(:empty){animation:dp-res .45s cubic-bezier(.2,.9,.3,1)}
-.res-cara .coin-resultado{color:var(--ok);text-shadow:0 0 20px rgba(53,208,127,.75)}
-.res-cruz .coin-resultado{color:var(--ko);text-shadow:0 0 20px rgba(232,50,60,.7)}
-.res-cara .coin-front{box-shadow:inset 0 0 0 3px rgba(255,255,255,.55),inset 0 0 0 6px rgba(0,0,0,.18),inset 0 -8px 16px rgba(0,0,0,.3),0 0 28px rgba(252,196,25,.65)}
 @keyframes dp-fade{from{opacity:0}to{opacity:1}}
-@keyframes dp-in{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:none}}
-@keyframes dp-rays{to{transform:rotate(360deg)}}
-@keyframes dp-res{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:none}}
-@keyframes coin-toss{0%{transform:translateY(0) scale(1)}38%{transform:translateY(calc(var(--cs) * -.85)) scale(1.26)}70%{transform:translateY(0) scale(1.06,.92)}82%{transform:translateY(calc(var(--cs) * -.14)) scale(1.03)}92%{transform:translateY(0) scale(1.02,.97)}100%{transform:translateY(0) scale(1)}}
-@keyframes coin-shadow{0%,100%{transform:scale(1);opacity:1}45%{transform:scale(.55);opacity:.45}}
-
-/* ---------- 7. Modo TikTok ---------- */
 body.tiktok #frame{width:min(100cqw,calc(100cqh * 9 / 16));height:auto;aspect-ratio:9/16;padding-top:0;
-  box-shadow:0 0 0 1px #ff0000;}
-body.tiktok #pn>*{zoom:var(--tt-scale)}
-
-/* PANEL ARRIBA (zona de ancho completo). Debajo de las pestañas de TikTok (~9 %) y por encima de la columna de botones (~42 %).
-   Como la columna derecha no llega hasta aquí, el margen derecho se iguala al izquierdo → las tarjetas ganan ~12 % de ancho. El alto del panel debe quedar por encima del 39 %.
-   Si prefieres que respete SIEMPRE el margen derecho del panel de ajustes, cambia --pn-r por: calc(var(--tt-right) * 1% + 10px) */
-body.tt-nohud #hd{display:none!important}
+  box-shadow:0 0 0 1px #da121a;}
 body.tt-nonav #simnav{display:none!important}
 body.tt-prev #menu{display:none!important}
-
 body.tiktok #frameWrap{--tt-pad:max(var(--ctl-h,0px),calc(var(--safe-t) + 16px));
   padding-top:var(--tt-pad);padding-bottom:calc(var(--tt-pad) - var(--ctl-h,0px))}
 body.tiktok #simnav [data-s]{display:none}
-
-/* Degradado bajo las tarjetas (panel abajo) */
-/* Bajo las tarjetas el mapa se funde y desenfoca de forma progresiva (transparente, sin bloque sólido) */
-body.tiktok #frame::after{content:"";position:absolute;z-index:2;left:0;right:0;bottom:0;pointer-events:none;
-  height:calc(var(--tt-bottom) * 1% + var(--pn-h,0px) + 74px);
-  background:color-mix(in srgb,var(--bg) 88%,transparent);
-  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
-  -webkit-mask-image:linear-gradient(to top,#000 0,#000 calc(100% - 40px),transparent 100%);
-  mask-image:linear-gradient(to top,#000 0,#000 calc(100% - 40px),transparent 100%)}
-/* Borde derecho oscuro: tapa líneas de color al alejar el zoom y da contraste a la columna de botones de TikTok */
-body.tiktok #frame::before{content:"";position:absolute;z-index:2;top:0;bottom:0;right:0;width:46px;pointer-events:none;
-  background:linear-gradient(to left,color-mix(in srgb,var(--bg) 92%,transparent) 0,color-mix(in srgb,var(--bg) 92%,transparent) 10px,transparent 100%)}
 body.tiktok:not(.playing) #frame::before{display:none}
 body.tiktok:not(.playing) #frame::after{display:none}
-body.tiktok #pn:not(:has(.versus)){padding:7px 12px;font-size:12.5px;text-align:center}
 body.tiktok .vs-round{font-size:11px;margin-top:4px}
-
-/* Guía de zona segura */
 #ttguide{display:none;position:absolute;inset:0;z-index:40;pointer-events:none}
 body.tt-guide #ttguide{display:block}
 #ttguide i{position:absolute;border:1px dashed rgba(255,70,100,.8);
@@ -214,8 +78,6 @@ body.tt-guide #ttguide{display:block}
 #ttguide .rail{position:absolute;right:0;top:48%;height:42%;width:14%;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;background:rgba(255,255,255,.1);border-radius:12px 0 0 12px}
 #ttguide .rail b{width:9cqw;height:9cqw;border-radius:50%;background:rgba(255,255,255,.28)}
 #ttguide .cap{position:absolute;left:0;right:0;top:88%;bottom:0;border-radius:0;background:rgba(0,120,180,.22);border-top:1px dashed rgba(120,200,255,.7)}
-
-/* Panel de ajustes */
 #ttcfg{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:45;width:min(100%,440px);max-height:64dvh;overflow:auto;
   padding:12px 14px calc(14px + var(--safe-b));border-radius:18px 18px 0 0;font-size:13px;
   background:rgba(20,27,39,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
@@ -234,22 +96,17 @@ body.tt-guide #ttguide{display:block}
 #ttcfg legend{padding:0 6px;color:var(--mu);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
 #ttcfg select{font:inherit;padding:7px 9px;border-radius:10px;color:var(--tx);background:var(--surf);border:1px solid var(--line)}
 #ttcfg .row button{flex:1}
-
-/* ---------- 8. Móvil ---------- */
 @media(max-width:600px){
-  #menu h1{font-size:22px}
-  #hd{font-size:12px;padding:5px 10px}
-  .row{flex-wrap:wrap}
-  .row>input,.row>select{flex:1 1 100%}
+#menu h1{font-size:22px}
+.row{flex-wrap:wrap}
+.row>input,.row>select{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){
-  path,.dice,.neon-glow,.coin-glow,.popup-card,.vs-card.def.pending,.libre-confirm-btn,.def-sel-highlight{animation:none!important;transition:none!important}
+path,.popup-card,.libre-confirm-btn,.def-sel-highlight{animation:none!important;transition:none!important}
 }
-
-/* ---------- Hook d'inici (2 s, centrat al llenç) ---------- */
 #hook{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;pointer-events:none;
   padding:0 calc(var(--tt-right) * 1% + 12px) 0 calc(var(--tt-left) * 1% + 12px);
-  background:radial-gradient(85% 50% at 50% 50%,rgba(5,8,15,.8),rgba(5,8,15,.35) 70%,transparent);
+  background:rgba(5,8,15,.82);
   animation:hk-bg 2s ease both}
 .hk-card{text-align:center;animation:hk-pop .55s cubic-bezier(.2,.9,.3,1) both}
 .hk-t{font-size:clamp(24px,8.6cqw,44px);font-weight:800;line-height:1.1;letter-spacing:.03em;text-transform:uppercase;
@@ -263,67 +120,25 @@ body.tt-guide #ttguide{display:block}
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--safe-b) + 22px);transform:translateX(-50%);max-width:90vw;padding:9px 16px;
   border-radius:99px;font-size:13px;font-weight:600;background:rgba(20,27,39,.96);border:1px solid var(--line);
   box-shadow:0 8px 24px rgba(0,0,0,.45);animation:dp-fade .2s ease-out;pointer-events:none}
-@media(prefers-reduced-motion:reduce){#hook,.hk-card{animation:none!important}}
-
-/* ---------- Senyera: franja a la PARTE SUPERIOR de la barra del marcador ---------- */
-#hd::after{content:"";position:absolute;left:0;right:0;top:0;height:5px;
-  background:linear-gradient(#fcc419 0 20%,#da121a 20% 40%,#fcc419 40% 60%,#da121a 60% 80%,#fcc419 80%);opacity:.9}
-
-
-/* ---------- Foco en el duelo y frontera disputada ---------- */
-/* atenuado = gris apagado (relleno y borde reales del municipio, no un filtro) */
-#g path.dim{pointer-events:none}   /* el color atenuado lo pone dimHex(): sin filtros por municipio */
-path.bdim{stroke-opacity:.3!important}   /* opaco: se desatura y oscurece, nunca transparente */
-/* sin latido infinito: animar dentro del SVG obliga a repintar el mapa entero en cada frame */
+@media(prefers-reduced-motion:reduce){
+#hook,.hk-card{animation:none!important}
+}
+#g path.dim{pointer-events:none}
+path.bdim{stroke-opacity:.3!important}
 path.contact.core{stroke-opacity:.6!important}
-/* los municipios cambian de color al instante: cientos de transiciones a la vez dan tirones */
 #g path{transition:none}
 g.burst path.contact{animation:ct-burst .4s ease-out forwards}
-@media (prefers-reduced-motion:reduce){g.burst path.contact{animation:none}}
+@media (prefers-reduced-motion:reduce){
+g.burst path.contact{animation:none}
+}
 @keyframes ct-burst{0%{stroke-opacity:.7}100%{stroke-opacity:0}}
-
-
-/* vecinos conquistables: parpadean en dorado; la ruleta los ilumina de uno en uno y se fija en el elegido */
-path.cand{stroke:#fcc419!important;stroke-width:2.6px!important;animation:cand-pulse .9s ease-in-out infinite alternate}
-path.cand-hot{stroke:#fff!important;stroke-width:4px!important;animation:none;filter:brightness(1.7) drop-shadow(0 0 8px #fff)!important}
-path.cand-final{stroke:#fff!important;stroke-width:4px!important;animation:none;filter:brightness(1.6) drop-shadow(0 0 12px #fcc419)!important}
-@keyframes cand-pulse{from{filter:brightness(1)}to{filter:brightness(1.55) drop-shadow(0 0 7px #fcc419)}}
 @keyframes def-sel-pulse{0%{stroke-width:2px;filter:brightness(1) drop-shadow(0 0 4px #fff)}100%{stroke-width:3px;filter:brightness(1.5) drop-shadow(0 0 8px #fcc419)}}
 .def-sel-highlight{stroke:#fff!important;stroke-width:2px!important;filter:drop-shadow(0 0 4px #fff)!important;animation:def-sel-pulse 1.2s ease-in-out infinite alternate}
-
-@keyframes libre-pulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.06);opacity:0.85}100%{transform:scale(1);opacity:1}}
-.vs-card.def.pending .vs-name,
-.vs-card.def.pending .vs-chips,
-.vs-card.def.pending .vs-dice,
-.vs-card.def.pending .vs-sum{
-  animation:libre-pulse 1.2s ease-in-out infinite;
-}
 @keyframes libre-confirm-pulse{0%{box-shadow:0 0 0 0 rgba(252,196,25,0.7);transform:scale(1)}50%{box-shadow:0 0 0 10px rgba(252,196,25,0);transform:scale(1.03)}100%{box-shadow:0 0 0 0 rgba(252,196,25,0);transform:scale(1)}}
-.libre-confirm-btn{position:relative;animation:libre-confirm-pulse 2s ease-in-out infinite;background:linear-gradient(180deg,#ffd84a,var(--ac))!important;color:#10131c!important;font-weight:800!important;letter-spacing:.06em;box-shadow:0 0 0 0 rgba(252,196,25,0.7);transform:scale(1)}
+.libre-confirm-btn{position:relative;animation:libre-confirm-pulse 2s ease-in-out infinite;background:var(--ac)!important;color:#10131c!important;font-weight:800!important;letter-spacing:.06em;box-shadow:0 0 0 0 rgba(252,196,25,0.7);transform:scale(1)}
 .libre-confirm-btn:active{animation:none;transform:scale(.97)}
-
-
-/* ---------- HUD + panel = UN SOLO BLOQUE ----------
-   La barra «imperis · episodi · batalla» queda pegada al panel (encima, sin hueco) y comparte su ancho.
-   Senyera en el borde superior de la barra. Panel abajo: la barra va sobre el panel; panel arriba: la barra va justo encima. */
-#hd,body.tiktok #hd{position:absolute;z-index:3;box-sizing:border-box;height:30px;margin:0;width:auto;max-width:none;
-  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
-  top:auto;bottom:calc(var(--tt-bottom) * 1% + 10px + var(--pn-h,0px));
-  align-items:center;justify-content:center;padding:5px 14px 0;border-radius:12px 12px 0 0;border-bottom:0;font-size:12.5px;
-  box-shadow:0 -6px 22px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.1)}
-body.playing #pn .versus{border-top-left-radius:0;border-top-right-radius:0;border-top-width:0}
-body.playing #pn:not(:has(.versus)){border-top-left-radius:0;border-top-right-radius:0;border-top-color:transparent}
-body.tt-nohud #pn .versus{border-radius:calc(var(--u) * 4.5);border-top-width:1.5px}
-body.tt-nohud #pn:not(:has(.versus)){border-radius:var(--r);border-top-color:var(--line)}
-
-/* Alerta de massacre: encima de la barra del HUD */
-#massacre{position:absolute;z-index:5;margin:0;pointer-events:none;
-  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
-  bottom:calc(var(--tt-bottom) * 1% + 10px + var(--pn-h,0px) + 30px + 16px)}
-
-/* Error de carga de municipis.json (main.ts · showLoadError) */
 #loaderr{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,12,22,.94);color:#e8edf6;text-align:center}
 #loaderr .le-in{max-width:340px}
 #loaderr h2{margin:0 0 8px;font-size:20px}
 #loaderr p{margin:0 0 18px;opacity:.8;line-height:1.4}
-#loaderr button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:12px;cursor:pointer;background:var(--ac,#f5b301);color:#111}
+#loaderr button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:12px;cursor:pointer;background:var(--ac,#fcc419);color:#111}

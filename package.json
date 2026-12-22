@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && vitest run src",
+    "prebuild": "npm test",
     "lint:encoding": "python scripts/check-encoding.py",
     "check:assets": "node scripts/check-assets.mjs",
     "check:assets:strict": "node scripts/check-assets.mjs --strict"
@@ -17,6 +18,7 @@
     "sharp": "^0.35.6",
     "typescript": "^5.6.0",
     "vite": "^6.0.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

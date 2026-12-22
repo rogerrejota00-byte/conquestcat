@@ -1,0 +1,104 @@
+/* PANTALLA DE SIMULACIÓN: único archivo que posiciona mapa, HUD, panel y tarjetas.
+   Mitad superior: mapa + HUD. Mitad inferior: panel. Los márgenes son lo único que cambia entre modos. */
+#frame{container-type:size;--ml:max(10px,50cqw - 450px);--mr:var(--ml);--mt:calc(var(--safe-t) + 6px);--mb:calc(var(--ctl-h,0px) + 18px + var(--safe-b))}
+body.tiktok #frame{--ml:calc(var(--tt-left) * 1cqw);--mr:calc(var(--tt-right) * 1cqw);--mt:calc(var(--tt-top) * 1cqh);--mb:calc(var(--tt-bottom) * 1cqh)}
+
+/* HUD */
+#hd{display:none;position:absolute;z-index:3;top:var(--mt);left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 20px);
+  align-items:center;gap:8px;padding:3px 12px;border-radius:99px;font-size:clamp(10px,2.6cqw,13px);font-weight:700;white-space:nowrap;
+  background:rgba(10,15,26,.55);border:1px solid rgba(252,196,25,.5);pointer-events:none}
+body.playing #hd{display:flex}
+.hd-chips{display:inline-flex;gap:5px}
+.hd-chip{width:8px;height:8px;border-radius:50%;background:#555}
+.hd-chip.on{background:var(--gold)}
+body.doble-on #hd{visibility:hidden}
+
+/* Panel: el fondo llega a los bordes; el contenido respeta los márgenes */
+#pn{display:none;position:absolute;z-index:3;top:calc(var(--split,50) * 1%);bottom:0;left:0;right:0;padding:calc(var(--vs-top,2) * 1cqh) var(--mr) var(--mb) var(--ml);
+  flex-direction:column;justify-content:flex-start;gap:6px;container-type:size;overflow:hidden;text-align:center;
+  background:#0d1424;}
+body.playing #pn{display:flex}
+#pn.enter>*{animation:fade var(--t) var(--ease)}
+#pn.leave>*{animation:fade var(--t) var(--ease) reverse forwards;pointer-events:none}
+@keyframes fade{from{opacity:0}}
+
+/* Duelo: todas las alturas son variables, así el VS siempre queda a media altura de escudo + nombre */
+.versus{--u:min(1cqw,1.25cqh);--role:calc(var(--u) * 5);--emb:calc(var(--u) * 22);--fs:calc(var(--u) * 5);
+  --name:calc(var(--emb) + var(--u) + var(--fs) * 1.3);--gap:calc(var(--u) * 2);--die:calc(var(--u) * 11);
+  position:relative;flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:calc(var(--u) * 14)}
+.vs-side{min-width:0}
+.vs-card{--c:var(--atk);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--role) var(--name) calc(var(--u) * 5) var(--die) calc(var(--u) * 7);row-gap:var(--gap);justify-items:center;align-items:center}
+.vs-card.def{--c:var(--def)}
+.vs-card.lose>*{opacity:.3;filter:grayscale(1)}
+.vs-card.def.pending>*{animation:pending 1.2s ease-in-out infinite}
+@keyframes pending{50%{opacity:.6}}
+.vs-mid{position:absolute;left:50%;top:calc(var(--role) + var(--gap) + var(--name) / 2);transform:translate(-50%,-50%);width:calc(var(--u) * 14);height:calc(var(--u) * 14);object-fit:contain}
+.vs-role{font-size:calc(var(--u) * 3);color:var(--gold);font-weight:800}
+.vs-name{align-self:start;width:100%;height:var(--name);display:flex;flex-direction:column;align-items:center;gap:var(--u)}
+.vs-name:not(:has(.vs-emb))::before{content:"";flex:none;height:var(--emb)}
+.vs-emb{flex:none;width:var(--emb);height:var(--emb);object-fit:contain}
+.vs-emb.swap{animation:emb .2s ease-out}
+.vs-emb.lock{animation:emb .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes emb{from{transform:scale(.86);opacity:.4}}
+.reel{position:relative;width:100%;height:calc(var(--fs) * 1.3);overflow:hidden;font-size:var(--fs);line-height:1.3}
+.reel b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reel b.reel-alt{position:absolute;inset:0;opacity:0}
+.reel.idle b{color:var(--mu);font-weight:500}
+body.tiktok .reel.idle b{visibility:hidden}
+.vs-chips{width:100%;font-size:calc(var(--u) * 3.5);color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-dice{display:flex;justify-content:center;gap:calc(var(--u) * 1.5)}
+.die{width:var(--die);height:var(--die);display:grid;place-items:center}
+.die img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.die.off{visibility:hidden}
+.die.reroll-pending{border-radius:25%;box-shadow:0 0 0 3px #ffd84a;animation:reroll .4s ease-in-out infinite alternate}
+@keyframes reroll{from{transform:rotate(-4deg)}to{transform:rotate(4deg) scale(1.12)}}
+.vs-sum{display:flex;align-items:baseline;gap:.4em;font-size:calc(var(--u) * 3.5);font-weight:700;white-space:nowrap}
+.vs-sum .r{font-size:1.7em;font-weight:900}
+.vs-card.win .vs-sum .r{color:var(--win)}
+#pn:has(.vs-end) .vs-dice,#pn:has(.vs-end) .vs-sum{display:none}
+#pn:has(.vs-end) .versus{--u:min(.8cqw,.8cqh)}
+#pn:has(.vs-end) .vs-card{grid-template-rows:var(--role) var(--name) calc(var(--u) * 5)}
+
+/* Capas sobre la pantalla: mismos márgenes */
+/* Clasificación: se ve sola, dentro de la zona segura */
+#rank{position:absolute;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  left:var(--ml);right:var(--mr);top:var(--mt);bottom:var(--mb)}
+body:has(#rank:not(.leaving)) :is(#map,#hd,#pn,#massacre){visibility:hidden}
+#massacre{position:absolute;z-index:5;left:var(--ml);right:var(--mr);bottom:calc((100 - var(--split,50)) * 1% + 8px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){#pn,#pn *{animation:none!important}}
+
+/* Paleta: azul oscuro, dorado, verde, rojo y blanco. Los imperios tienen la suya. */
+:root,#frame{--bg:#0d1424;--gold:#fcc419;--ac:#fcc419;--win:#35d07f;--loss:#da121a;--atk:#fcc419;--def:#fff;--mu:#dbe4ff}
+
+/* Senyera divisoria: 9 franjas iguales (5 amarillas, 4 rojas) */
+#pn{padding-top:calc(max(18px,3.6cqw) + var(--vs-top,2) * 1cqh)}
+#pn::before{content:"";position:absolute;top:0;left:0;right:0;height:max(18px,3.6cqw);
+  background:repeating-linear-gradient(#fcc419 0 11.112%,#da121a 11.112% 22.223%,#fcc419 22.223% 22.224%)}
+
+/* Jerarquía y legibilidad: escudo, total, nombre; el resto, secundario */
+.versus{--emb:calc(var(--u) * 23);--fs:max(14px,var(--u) * 5)}
+.vs-card{grid-template-rows:var(--role) var(--name) calc(var(--u) * 5) var(--die) calc(var(--u) * 11)}
+.vs-role,.vs-chips{font-size:max(11px,var(--u) * 3.2);font-weight:700}
+.reel b{font-weight:800}
+.vs-sum{align-items:center;font-size:max(11px,var(--u) * 3.2)}
+.vs-sum .r{font-size:max(22px,var(--u) * 9);line-height:1.1}
+
+/* Bordes gruesos */
+#hd,.menu-sec,button,select,input{border-width:3px}
+
+/* Avisos */
+#massacre{background:var(--bg);border:4px solid var(--loss);font-size:max(15px,4.4cqw);color:#fff}
+
+/* Rótulo de batalla (imagen), sobre el mapa. Subir o bajar: --banner-up */
+#banner{--banner-up:14cqh;position:absolute;z-index:6;left:0;right:0;bottom:calc((100 - var(--split,50)) * 1% + var(--banner-up));
+  display:flex;justify-content:center;pointer-events:none}
+#banner img{max-width:80%;max-height:22cqh;object-fit:contain}
+
+/* Créditos para historias (solo desarrollo) */
+#credits{position:absolute;inset:0;z-index:20;background:var(--bg);padding:var(--mt) var(--mr) var(--mb) var(--ml);display:flex;flex-direction:column;text-align:center;color:#fff}
+#credits h2{margin:0 0 3cqw;font-size:7cqw;color:var(--gold);text-transform:uppercase}
+#credits h2 span{display:block;font-size:11cqw;color:#fff}
+.cr-view{flex:1;min-height:0;overflow:hidden}
+.cr-view ul{margin:0;padding:0;list-style:none;column-gap:2cqw;font-size:max(12px,3.4cqw);font-weight:700}
+.cr-view li{break-inside:avoid;padding:1.2cqw 0}
+.cr-view small{display:block;font-size:.8em;color:var(--gold)}
