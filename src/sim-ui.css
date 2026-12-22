@@ -40,9 +40,9 @@
 .rk-card{animation:none!important}
 .rk-row{transition:none!important}
 }
-.vs-massacre{margin-top:8px;padding:7px 12px;border-radius:var(--r);text-align:center;font-weight:700;font-size:13px;color:#fff;
+.vs-massacre{margin-top:8px;padding:5px 10px;border-radius:var(--r);text-align:center;font-weight:700;font-size:12px;color:#fff;
   background:rgba(48,12,18,.97);border:1px solid var(--ko);box-shadow:0 0 22px -6px var(--ko);}
-.vs-massacre b{color:#da121a;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.vs-massacre b{color:#fff;font-weight:900;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 3px rgba(255,59,59,.35)}
 path.flash{animation:fl-b .9s ease-out forwards}
 @keyframes fl-b{0%{stroke-opacity:1;stroke-width:10px}100%{stroke-opacity:0;stroke-width:2px}}
 .rk-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;z-index:1;
@@ -65,7 +65,14 @@ path.flash{animation:fl-b .9s ease-out forwards}
 @keyframes pn-out{to{opacity:0;transform:translateY(10px)}}
 .rk-card{animation:pn-in var(--t) var(--ease)}
 #rank.leaving{animation:pn-out var(--t) var(--ease) forwards;pointer-events:none}
-.vs-massacre{animation:pn-in var(--t) var(--ease)}
+.vs-massacre{animation:massacre-in .22s cubic-bezier(.34,1.56,.64,1)}
+@keyframes massacre-in{0%{opacity:0;transform:scale(.9)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+.vs-card.lose{opacity:.45;transition:opacity .28s ease}
+.vs-card.win{transform:scale(1.03);transition:transform .28s cubic-bezier(.34,1.56,.64,1)}
+.vs-card.win .vs-sum .r{display:inline-block;animation:win-pop .38s cubic-bezier(.34,1.56,.64,1)}
+.vs-card.win .vs-emb{animation:win-emb-pop .38s cubic-bezier(.34,1.56,.64,1)}
+@keyframes win-pop{0%{transform:scale(1)}45%{transform:scale(1.28)}100%{transform:scale(1)}}
+@keyframes win-emb-pop{0%{transform:scale(1)}50%{transform:scale(1.22)}100%{transform:scale(1)}}
 #massacre.leaving{animation:pn-out var(--t) var(--ease) forwards}
 path.flash.big{animation:fl-big 1.1s ease-out forwards;filter:drop-shadow(0 0 8px #da121a)}
 @keyframes fl-big{0%{stroke-opacity:1;stroke-width:18px}100%{stroke-opacity:0;stroke-width:2px}}

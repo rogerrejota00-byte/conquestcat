@@ -209,18 +209,20 @@ export const sfx = {
       if (now - lastTick < (fast() ? 45 : 22)) return;
       lastTick = now;
       const p = progress !== undefined ? Math.max(0, Math.min(1, progress)) : Math.min(tickN, 16) / 16;
-      // clic-clac: dos alturas alternas, como la lengüeta saltando entre clavijas
-      const f = (tickN++ % 2 ? 392 : 440) * (kind === "atk" ? 1 : 0.89) * (0.985 + Math.random() * 0.03);
-      tone(f, 0.04 + p * 0.035, { type: "triangle", vol: 0.17 + p * 0.1, a: 0.002, to: f * 0.86 });
-      noise(0.016, { vol: 0.1 + p * 0.06, freq: f * 2.6, q: 3.5 });          // madera
-      tone(f / 3, 0.045, { vol: 0.07 + p * 0.07, a: 0.002 });                // cuerpo
+      // «trrrr» medio-grave con cuerpo
+      const f = (tickN++ % 2 ? 520 : 580) * (kind === "atk" ? 1 : 0.92) * (0.99 + Math.random() * 0.02);
+      noise(0.008, { vol: 0.08 + p * 0.04, freq: 1400, q: 1.6 });
+      tone(f, 0.036, { type: "triangle", vol: 0.17 + p * 0.05, a: 0.001, to: f * 0.95 });
+      tone(f * 0.5, 0.028, { type: "sine", vol: 0.1 + p * 0.03, a: 0.001 });
       return;
     }
     tickN = 0;
-    const chord = kind === "atk" ? [N.C4, N.E4, N.G4, N.C5] : [N.G3, N.C4, N.E4, N.G4];
-    noise(0.04, { vol: 0.22, freq: 900, q: 2.5 });                            // clac final
-    tone(130, 0.18, { vol: 0.35, to: 70 });
-    chord.forEach((f, i) => tone(f, i === 3 ? 0.55 : 0.28, { type: "triangle", vol: 0.2, at: 0.03 + i * 0.065, wet: 0.2 }));
+    // «clin» final más grave, cálido y satisfactorio
+    const fEnd = kind === "atk" ? 880 : 780;
+    noise(0.012, { vol: 0.11, freq: 1600, q: 1.5 });
+    tone(fEnd, 0.16, { type: "sine", vol: 0.25, a: 0.001, wet: 0.22 });
+    tone(fEnd * 0.5, 0.11, { type: "sine", vol: 0.14, a: 0.001 });
+    tone(fEnd * 1.5, 0.1, { type: "sine", vol: 0.09, a: 0.001, at: 0.005 });
   },
 
   /**

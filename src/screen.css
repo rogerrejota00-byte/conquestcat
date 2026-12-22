@@ -6,7 +6,7 @@ body.tiktok #frame{--ml:calc(var(--tt-left) * 1cqw);--mr:calc(var(--tt-right) * 
 /* HUD */
 #hd{display:none;position:absolute;z-index:3;top:var(--mt);left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 20px);
   align-items:center;gap:8px;padding:3px 12px;border-radius:99px;font-size:clamp(10px,2.6cqw,13px);font-weight:700;white-space:nowrap;
-  background:rgba(10,15,26,.55);border:1px solid rgba(252,196,25,.5);pointer-events:none}
+  background:rgba(10,15,26,.55);border:1px solid var(--gold);pointer-events:none}
 body.playing #hd{display:flex}
 .hd-chips{display:inline-flex;gap:5px}
 .hd-chip{width:8px;height:8px;border-radius:50%;background:#555}
@@ -29,23 +29,30 @@ body.playing #pn{display:flex}
 .vs-side{min-width:0}
 .vs-card{--c:var(--atk);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--role) var(--name) calc(var(--u) * 5) var(--die) calc(var(--u) * 7);row-gap:var(--gap);justify-items:center;align-items:center}
 .vs-card.def{--c:var(--def)}
-.vs-card.lose>*{opacity:.3;filter:grayscale(1)}
+.vs-card.lose>:not(.vs-chips){opacity:.3;filter:grayscale(1)}
+.vs-card.lose>.vs-chips{opacity:.3}
 .vs-card.def.pending>*{animation:pending 1.2s ease-in-out infinite}
 @keyframes pending{50%{opacity:.6}}
-.vs-mid{position:absolute;left:50%;top:calc(var(--role) + var(--gap) + var(--name) / 2);transform:translate(-50%,-50%);width:calc(var(--u) * 14);height:calc(var(--u) * 14);object-fit:contain}
+.vs-mid{position:absolute;left:50%;top:calc(var(--role) + var(--gap) + var(--name) / 2);transform:translate(-50%,-50%);width:calc(var(--u) * 28);height:calc(var(--u) * 38);object-fit:contain}
 .vs-role{font-size:calc(var(--u) * 3);color:var(--gold);font-weight:800}
 .vs-name{align-self:start;width:100%;height:var(--name);display:flex;flex-direction:column;align-items:center;gap:var(--u)}
 .vs-name:not(:has(.vs-emb))::before{content:"";flex:none;height:var(--emb)}
 .vs-emb{flex:none;width:var(--emb);height:var(--emb);object-fit:contain}
 .vs-emb.swap{animation:emb .2s ease-out}
-.vs-emb.lock{animation:emb .5s cubic-bezier(.2,.9,.3,1.4)}
+.vs-emb.lock{animation:emb-lock .34s cubic-bezier(.34,1.56,.64,1)}
 @keyframes emb{from{transform:scale(.86);opacity:.4}}
+@keyframes emb-lock{0%{transform:scale(.82);opacity:.5;filter:drop-shadow(0 0 0 transparent)}55%{transform:scale(1.22);opacity:1;filter:drop-shadow(0 0 10px rgba(255,216,74,.7))}100%{transform:scale(1);opacity:1;filter:drop-shadow(0 0 0 transparent)}}
 .reel{position:relative;width:100%;height:calc(var(--fs) * 1.3);overflow:hidden;font-size:var(--fs);line-height:1.3}
 .reel b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .reel b.reel-alt{position:absolute;inset:0;opacity:0}
 .reel.idle b{color:var(--mu);font-weight:500}
 body.tiktok .reel.idle b{visibility:hidden}
-.vs-chips{width:100%;font-size:calc(var(--u) * 3.5);color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-chips{width:max-content;margin:0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u) * .8);font-size:calc(var(--u) * 3.5);color:var(--mu);white-space:nowrap;overflow:hidden}
+.vs-chips:empty{visibility:hidden}
+.vs-chip-row{display:inline-flex;align-items:center;gap:4px;line-height:1.15}
+.vs-chip-ico{width:1.6em;height:1.6em;object-fit:contain;flex:none}
+.vs-chip-ico-pop{filter:brightness(0) invert(.85)}
+.vs-chip-gold{color:var(--gold);font-weight:800;font-size:.75em}
 .vs-dice{display:flex;justify-content:center;gap:calc(var(--u) * 1.5)}
 .die{width:var(--die);height:var(--die);display:grid;place-items:center}
 .die img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
@@ -68,37 +75,51 @@ body:has(#rank:not(.leaving)) :is(#map,#hd,#pn,#massacre){visibility:hidden}
 @media(prefers-reduced-motion:reduce){#pn,#pn *{animation:none!important}}
 
 /* Paleta: azul oscuro, dorado, verde, rojo y blanco. Los imperios tienen la suya. */
-:root,#frame{--bg:#0d1424;--gold:#fcc419;--ac:#fcc419;--win:#35d07f;--loss:#da121a;--atk:#fcc419;--def:#fff;--mu:#dbe4ff}
+:root,#frame{--bg:#0d1424;--gold:#fcc419;--ac:#fcc419;--win:#35d07f;--loss:#da121a;--atk:#fcc419;--def:#fff;--mu:#dbe4ff;--ma:#ff7075af;}
 
 /* Senyera divisoria: 9 franjas iguales (5 amarillas, 4 rojas) */
-#pn{padding-top:calc(max(18px,3.6cqw) + var(--vs-top,2) * 1cqh)}
-#pn::before{content:"";position:absolute;top:0;left:0;right:0;height:max(18px,3.6cqw);
-  background:repeating-linear-gradient(#fcc419 0 11.112%,#da121a 11.112% 22.223%,#fcc419 22.223% 22.224%)}
+#pn{padding-top:calc(max(4px,1.6cqw) + var(--vs-top,2) * 1cqh)}
+#pn::before{content:"";position:absolute;top:0;left:0;right:0;height:max(4px,1.6cqw);transform:translateZ(0);
+  background:repeating-linear-gradient(to right,
+  #fcc419 0 calc(100% / 9),
+  #da121a calc(100% / 9) calc(200% / 9),
+  #fcc419 calc(200% / 9) calc(300% / 9),
+  #da121a calc(300% / 9) calc(400% / 9),
+  #fcc419 calc(400% / 9) calc(500% / 9),
+  #da121a calc(500% / 9) calc(600% / 9),
+  #fcc419 calc(600% / 9) calc(700% / 9),
+  #da121a calc(700% / 9) calc(800% / 9),
+  #fcc419 calc(800% / 9) 100%);}
 
 /* Jerarquía y legibilidad: escudo, total, nombre; el resto, secundario */
 .versus{--emb:calc(var(--u) * 23);--fs:max(14px,var(--u) * 5)}
-.vs-card{grid-template-rows:var(--role) var(--name) calc(var(--u) * 5) var(--die) calc(var(--u) * 11)}
+.vs-card{grid-template-rows:var(--role) var(--name) auto var(--die) calc(var(--u) * 11)}
 .vs-role,.vs-chips{font-size:max(11px,var(--u) * 3.2);font-weight:700}
 .reel b{font-weight:800}
 .vs-sum{align-items:center;font-size:max(11px,var(--u) * 3.2)}
 .vs-sum .r{font-size:max(22px,var(--u) * 9);line-height:1.1}
 
 /* Bordes gruesos */
-#hd,.menu-sec,button,select,input{border-width:3px}
+#hd,.menu-sec,button,select,input{border-width:1px}
 
 /* Avisos */
-#massacre{background:var(--bg);border:4px solid var(--loss);font-size:max(15px,4.4cqw);color:#fff}
+#massacre{background:linear-gradient(135deg,rgba(59,8,12,.92) 0%,rgba(107,15,24,.92) 100%);border:1.5px solid rgba(255,59,59,.65);font-size:max(12px,3.4cqw);color:#fff}
 
-/* Rótulo de batalla (imagen), sobre el mapa. Subir o bajar: --banner-up */
-#banner{--banner-up:14cqh;position:absolute;z-index:6;left:0;right:0;bottom:calc((100 - var(--split,50)) * 1% + var(--banner-up));
-  display:flex;justify-content:center;pointer-events:none}
-#banner img{max-width:80%;max-height:22cqh;object-fit:contain}
+/* Rótulo de batalla (imagen), centrado sobre fondo blureado */
+#banner{position:absolute;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none;
+  background:rgba(6,10,20,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#banner::before{content:"";position:absolute;width:72cqw;height:72cqw;border-radius:50%;
+  background:radial-gradient(circle,rgba(252,196,25,.55) 0%,rgba(252,196,25,0) 70%);
+  animation:bn-burst .75s ease-out forwards}
+#banner.ult::before{background:radial-gradient(circle,rgba(218,18,26,.65) 0%,rgba(252,196,25,.35) 38%,rgba(218,18,26,0) 72%)}
+@keyframes bn-burst{0%{transform:scale(.2);opacity:0}28%{transform:scale(1.25);opacity:1}100%{transform:scale(1.65);opacity:0}}
+#banner img{position:relative;z-index:1;max-width:84%;max-height:30cqh;object-fit:contain}
 
 /* Créditos para historias (solo desarrollo) */
-#credits{position:absolute;inset:0;z-index:20;background:var(--bg);padding:var(--mt) var(--mr) var(--mb) var(--ml);display:flex;flex-direction:column;text-align:center;color:#fff}
-#credits h2{margin:0 0 3cqw;font-size:7cqw;color:var(--gold);text-transform:uppercase}
-#credits h2 span{display:block;font-size:11cqw;color:#fff}
-.cr-view{flex:1;min-height:0;overflow:hidden}
+#credits{position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 15%,#19263a 0%,var(--bg) 70%);padding:max(24px,6cqh) max(16px,5cqw);display:flex;flex-direction:column;text-align:center;color:#fff}
+#credits h2{margin:0 0 3cqw;font-size:7cqw;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;text-shadow:0 2px 10px rgba(252,196,25,.25)}
+#credits h2 span{display:block;font-size:11cqw;color:#fff;font-weight:900;letter-spacing:-.02em;margin-top:.5cqw}
+.cr-view{flex:1;min-height:0;overflow:hidden;mask-image:linear-gradient(to bottom,transparent 0%,#000 8%,#000 92%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 8%,#000 92%,transparent 100%)}
 .cr-view ul{margin:0;padding:0;list-style:none;column-gap:2cqw;font-size:max(12px,3.4cqw);font-weight:700}
-.cr-view li{break-inside:avoid;padding:1.2cqw 0}
+.cr-view li{break-inside:avoid;padding:1.4cqw 0;color:rgba(255,255,255,.92)}
 .cr-view small{display:block;font-size:.8em;color:var(--gold)}

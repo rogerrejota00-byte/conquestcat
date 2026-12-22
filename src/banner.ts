@@ -1,5 +1,7 @@
 // Rótulo entre batallas del episodio (solo modo TikTok).
 import { $, reducedMotion } from "./dom";
+import { shake } from "./effects";
+import { sfxX } from "./sound-extra";
 import { SIM } from "./store";
 import { delayMs } from "./timing";
 
@@ -7,18 +9,30 @@ import { delayMs } from "./timing";
 const IMG={2:"icons/sec_bat.png",3:"icons/ult_bat.png"} as const;
 Object.values(IMG).forEach(src=>{new Image().src=src});
 
-/** Entra rápido por la derecha, casi se frena en el centro y sale por la izquierda. */
+/** Anuncio animado entre batallas: ágil con rebote en la 2, golpe épico con destello en la última (3). */
 export async function showBattleBanner(n:2|3):Promise<void>{
  document.querySelector("#banner")?.remove();
  if(reducedMotion())return;
- const e=document.createElement("div");e.id="banner";
+ sfxX.banner(n);
+ const e=document.createElement("div");e.id="banner";if(n===3)e.className="ult";
  const img=document.createElement("img");img.src=IMG[n];img.alt=n===3?"Última batalla":"Segunda batalla";e.appendChild(img);
  $("#frame").appendChild(e);
- const a=e.animate([
-  {transform:"translateX(100%)",easing:"cubic-bezier(.1,.8,.3,1)"},
-  {transform:"translateX(3%)",offset:.25,easing:"linear"},
-  {transform:"translateX(-3%)",offset:.75,easing:"cubic-bezier(.7,0,.9,.2)"},
-  {transform:"translateX(-100%)"}],{duration:delayMs(800,SIM.speed),fill:"both"});
- await a.finished.catch(()=>{});
+ const kf:Keyframe[]=n===3?[
+  {transform:"scale(1.85)",opacity:0,filter:"drop-shadow(0 0 0 rgba(252,196,25,0))",easing:"cubic-bezier(.15,.9,.2,1)"},
+  {transform:"scale(.96)",opacity:1,filter:"drop-shadow(0 0 26px rgba(252,196,25,.9))",offset:.22,easing:"ease-out"},
+  {transform:"scale(1.03)",opacity:1,filter:"drop-shadow(0 0 14px rgba(218,18,26,.85))",offset:.36,easing:"ease-in-out"},
+  {transform:"scale(1)",opacity:1,filter:"drop-shadow(0 0 10px rgba(252,196,25,.55))",offset:.78,easing:"cubic-bezier(.7,0,.9,.2)"},
+  {transform:"scale(1.12)",opacity:0,filter:"drop-shadow(0 0 0 rgba(252,196,25,0))"}
+ ]:[
+  {transform:"translateX(65%) scale(.72) rotate(-3deg)",opacity:0,filter:"drop-shadow(0 0 0 rgba(252,196,25,0))",easing:"cubic-bezier(.1,.85,.25,1)"},
+  {transform:"translateX(-2%) scale(1.06) rotate(1deg)",opacity:1,filter:"drop-shadow(0 0 18px rgba(252,196,25,.75))",offset:.25,easing:"ease-out"},
+  {transform:"translateX(0) scale(1) rotate(0deg)",opacity:1,filter:"drop-shadow(0 0 8px rgba(252,196,25,.35))",offset:.75,easing:"cubic-bezier(.7,0,.9,.2)"},
+  {transform:"translateX(-75%) scale(.9)",opacity:0,filter:"drop-shadow(0 0 0 rgba(252,196,25,0))"}
+ ];
+ const dur=delayMs(n===3?1050:850,SIM.speed);
+ const bg=e.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.8},{opacity:0}],{duration:dur,fill:"both"});
+ const a=img.animate(kf,{duration:dur,fill:"both"});
+ if(n===3)setTimeout(()=>{if(e.isConnected)shake()},Math.round(dur*.22));
+ await Promise.all([bg.finished,a.finished]).catch(()=>{});
  e.remove();
 }

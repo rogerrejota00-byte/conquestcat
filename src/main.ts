@@ -440,7 +440,7 @@ function scheduleSync(){if(!G)return;
   if(camBusy()){syncPend=true;return}
   syncLast=performance.now();syncEmblems(ctx,view())})},Math.max(0,syncLast+120-performance.now()))}
 function flushSync(){if(syncPend){syncPend=false;scheduleSync()}}
-function paint(i:number){const id=G.ow[i],c=col(id),sz=G.E.get(id)!.m.size;P[i].style.fill=c;P[i].style.stroke=c;P[i].style.strokeWidth=sz>1?"1":".6"}
+function paint(i:number){const id=G.ow[i],c=col(id),sz=G.E.get(id)!.m.size;P[i].style.fill=c;P[i].style.stroke=c;P[i].style.strokeWidth=sz>1?".35":".6"}
 function refreshFront(){fixColors();refreshBorders()}
 const T=(f:()=>void,ms:number)=>{const k=SIM.tok;setTimeout(()=>{if(k==SIM.tok)f()},delayMs(ms,SIM.speed))};
 function renderCtl(){
@@ -467,6 +467,9 @@ function loadEmb(id:number):Promise<string>{
  embInFlight.set(u,p);
  return p}
 const embUrl=(id:number)=>{const u=emblemUrl(id),f=embFinal.get(u);if(f)return f;if(!embCache.has(u)){const im=new Image();im.decoding="sync";im.src=u;embCache.set(u,im)}return u};
+const fmtPop=(p:number)=>p>=1e6?`${(p/1e6).toFixed(1).replace(".",",")}M`:p>=1e3?`${Math.round(p/1e3)}mil`:String(p);
+["/icons/poblacion.svg","/icons/castillo.svg"].forEach(s=>{const im=new Image();im.decoding="sync";im.src=s});
+const vsChipsHtml=(e?:Empire)=>e?`<span class="vs-chip-row"><img class="vs-chip-ico vs-chip-ico-pop" src="/icons/poblacion.svg" alt="" decoding="sync">${fmtPop(e.pop)} <span class="vs-chip-gold">(x${empMult(e).toFixed(1)})</span></span><span class="vs-chip-row"><img class="vs-chip-ico" src="/icons/castillo.svg" alt="" decoding="sync">${e.m.size}</span>`:"";
 const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",idle=false,pending=false,settledCount?:number)=>{
  const card=(id:number|null,rolls:number[],kind:"atk"|"def",role:string,win:boolean)=>{
   const e=id===null?undefined:G.E.get(id),m=e?empMult(e):0;
@@ -480,8 +483,8 @@ const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",
   }).join("");
   return `<div class="vs-card ${kind}${id!==null?" locked":""}${kind==="def"&&pending?" pending":""}${res?(win?" win":" lose"):""}" id="vs-${kind}"><div class="vs-role">${role}</div>`+
    `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?(idle?"Per sortejar":""):nm(lab(id))}</b></div></div>`+
-   `<div class="vs-chips">${e?`${fmt(e.pop)} hab. · ${e.m.size} ${UL().ab}`:""}</div>`+
-   `<div class="vs-dice">${dice}</div>`+`<div class="vs-sum"${settled.length&&e?"":' style="visibility:hidden"'}><span class="f">${settled.filter(Boolean).join("+")||0} x ${m.toFixed(1)}</span><span class="r">${(sum*m).toFixed(1)}</span></div>`+`</div>`};
+   `<div class="vs-chips">${vsChipsHtml(e)}</div>`+
+   `<div class="vs-dice">${dice}</div>`+`<div class="vs-sum"${settled.length&&e?"":' style="visibility:hidden"'}><span class="f">x ${m.toFixed(1)}</span><span class="r">${(sum*m).toFixed(1)}</span></div>`+`</div>`};
   return `<div class="versus"><div class="vs-side atk">${card(a,ra,"atk","",res==="a")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${card(d,rb,"def","",res==="d")}</div></div>`};
 const slotAnims:{atk:Animation[];def:Animation[]}={atk:[],def:[]};
 const slotEmbAnims:{atk:Animation|null;def:Animation|null}={atk:null,def:null};
@@ -518,6 +521,8 @@ function getSlotEls(kind:"atk"|"def"){
 /** Ruleta del nombre: tira vertical de dos nodos (saliente sube, entrante entra desde abajo) y rebote al fijarse. */
 function slot(kind:"atk"|"def",id:number,last:boolean,stepMs=120,progress?:number){
  const els=getSlotEls(kind),{card,r,b,bAlt,nb}=els;if(!r||!b)return;
+ if(bAlt)bAlt.style.opacity="0";
+ if(card){const ch=card.querySelector(".vs-chips");if(ch)ch.innerHTML=last?vsChipsHtml(G.E.get(id)):""}
  sfx.slot(kind,last,progress);const raw=lab(id),text=nm(raw);
  const rm=reducedMotion();
  if(nb){let im=els.im;
@@ -818,15 +823,18 @@ function spin(c:number[],fin:number,cls:string,cb:()=>void){const kind:"atk"|"de
  // Secuencia del sorteo (de imperios, no de municipios: dos fronteras del mismo imperio mostrarían el mismo nombre).
  // Se construye de atrás adelante desde el resultado final: dos slots consecutivos nunca son el mismo (a,b,a,c,a,c ✔ · a,b,c,c,c ✖).
   const fe=emp(fin),pool=[...new Set([...c.map(emp),fe])];
-  const n=pool.length>1?(kind==="atk"?(pool.length>=6?15:12):11):1;
+  const n=pool.length>1?(kind==="atk"?(pool.length>=6?21:18):14):1;
   const seq:number[]=new Array(n);
   seq[n-1]=fe;for(let k=n-2;k>=0;k--){const o=pool.filter(x=>x!==seq[k+1]);seq[k]=o[Math.floor(Math.random()*o.length)]}
-  const stepDelay=(step:number)=>{
-   const span=Math.max(1,n-2),t=Math.min(1,step/span);
-   // Curva de desaceleración monotónica sin saltos bruscos al final.
-   const eased=t*t*(0.55+0.45*t);
-   return kind==="atk"?62+eased*310:68+eased*340;
-  };
+   const stepDelay=(step:number)=>{
+    const span=Math.max(1,n-2),t=Math.min(1,step/span);
+    // Empieza rápido ("trrrrrr") y desacelera de forma más lenta y progresiva, sin pausa al final.
+    const eased = Math.pow(t, 2.8);
+
+    return kind === "atk"
+      ? 24 + eased * 300
+      : 26 + eased * 320;
+   };
   const tok=SIM.tok;
   const run=()=>{
    if(tok!==SIM.tok)return;
@@ -871,6 +879,8 @@ let loopSeq=0;
 function loop(fx?:{a:number,d:number},announced=false){
   if(libreGuard())return;
   setNext(false);closeAll();
+  const pn=$("#pn");clearTimeout(pnT);pn.classList.remove("leave","enter");
+  pn.innerHTML=vsCards(null,null,[],[]);
  if(G.E.size<=1)return fin();
  const seq=++loopSeq,tok=SIM.tok;
  if(TT.on&&!announced&&!hookPending&&G.round%3>0){   // la primera batalla no lleva rótulo
