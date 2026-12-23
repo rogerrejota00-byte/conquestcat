@@ -63,7 +63,7 @@ export interface LibreRuntime {
 }
 
 export interface LibreMode {
-  start(playerId: number): LibreSession;
+  start(playerId: number, initialLives?: number): LibreSession;
   continue(): boolean;
   continueResult(): LibreContinueResult;
   applyBattleResult(input: LibreBattleDecisionInput): LibreBattleEffect;
@@ -86,13 +86,13 @@ export function createLibreMode(runtime: LibreRuntime): LibreMode {
   };
 
   const mode: LibreMode = {
-    start(playerId) {
+    start(playerId, initialLives = 5) {
       const universe = runtime.getUniverse();
       const session = createLibreSession({
         S: universe.S,
         playerId,
         popOf: universe.popOf,
-        lives: 5,
+        lives: initialLives,
       });
       runtime.setSession(session, { save: false });
       return session;

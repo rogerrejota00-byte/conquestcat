@@ -5,8 +5,8 @@ import type { Muni } from "./types";
 
 const emp=(n:number,pop:number)=>({m:new Set(Array.from({length:n},(_,i)=>i)),pop});
 describe("reglas",()=>{
- it("massacre solo por más del doble",()=>{expect(isMassacre(10,5)).toBe(false);expect(isMassacre(11,5)).toBe(true);expect(isMassacre(5,11)).toBe(true)});
- it("vecino más débil",()=>{const E=new Map([[1,emp(2,10)],[2,emp(1,900)],[3,emp(1,50)]]);expect(weakest([1,2,3],E)).toBe(3);expect(weakest([],E)).toBeNull()});
+ it("massacre solo por más del doble",()=>{expect(isMassacre(10,5)).toBe(false);expect(isMassacre(11,5)).toBe(true);expect(isMassacre(5,11)).toBe(true);expect(isMassacre(10.04,5)).toBe(false);expect(isMassacre(10.1,5)).toBe(true)});
+ it("vecino más débil",()=>{const E=new Map([[1,emp(2,10)],[2,emp(1,900)],[3,emp(1,50)]]);expect(weakest([1,2,3],E)).toBe(3);expect(weakest([99,2],E)).toBe(2);expect(weakest([],E)).toBeNull()});
 });
 describe("fronteras",()=>{
  it("dos cuadrados comparten un solo tramo",()=>{

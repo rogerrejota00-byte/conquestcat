@@ -5,7 +5,9 @@ export interface TikTokDeps{msg:(h:string)=>void;renderCtl:()=>void;fitAll:()=>v
 let deps:TikTokDeps;
 /* ---------- Ajustes TikTok: márgenes de seguridad, tamaño y posición del panel ---------- */
 interface TTCfg{on:boolean;top:number;bottom:number;left:number;right:number;guide:boolean;seen:boolean;split:number;gap:number;splitPub:number;gapPub:number;w:number;h:number;frameY:number;navY:number}
-const TT_DEF:TTCfg={on:false,top:7,bottom:12,left:4,right:15,guide:false,seen:false,split:50,gap:0,splitPub:50,gapPub:0,w:100,h:96,frameY:-8,navY:-56};
+/* IMPORTANTE: NO MODIFICAR esta configuración de Ajustes TikTok (--tt-w, --tt-h, --tt-fy, --tt-ny).
+   Debe mantenerse sincronizada con body.tiktok #frame y body.tiktok #ctl en src/style.css. */
+const TT_DEF:TTCfg={on:false,top:7,bottom:12,left:6,right:15,guide:false,seen:false,split:50,gap:0,splitPub:50,gapPub:0,w:100,h:97,frameY:-8,navY:18};
 /** Herramientas de desarrollo (TikTok, episodio inicial…): solo con `vite dev` o VITE_DEV_TOOLS=true. En el build público quedan desactivadas. */
 export const DEV_TOOLS:boolean=import.meta.env.DEV||import.meta.env.VITE_DEV_TOOLS==="true";
 if(!DEV_TOOLS)document.querySelectorAll<HTMLElement>("[data-dev]").forEach(e=>e.style.display="none");

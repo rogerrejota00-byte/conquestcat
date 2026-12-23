@@ -16,7 +16,7 @@ body.doble-on #hd{visibility:hidden}
 /* Panel: el fondo llega a los bordes; el contenido respeta los márgenes */
 #pn{display:none;position:absolute;z-index:3;top:calc(var(--split,50) * 1%);bottom:0;left:0;right:0;padding:calc(var(--vs-top,2) * 1cqh) var(--mr) var(--mb) var(--ml);
   flex-direction:column;justify-content:flex-start;gap:6px;container-type:size;overflow:hidden;text-align:center;
-  background:#0d1424;}
+  background:#0b1b31;}
 body.playing #pn{display:flex}
 #pn.enter>*{animation:fade var(--t) var(--ease)}
 #pn.leave>*{animation:fade var(--t) var(--ease) reverse forwards;pointer-events:none}
@@ -75,7 +75,7 @@ body:has(#rank:not(.leaving)) :is(#map,#hd,#pn,#massacre){visibility:hidden}
 @media(prefers-reduced-motion:reduce){#pn,#pn *{animation:none!important}}
 
 /* Paleta: azul oscuro, dorado, verde, rojo y blanco. Los imperios tienen la suya. */
-:root,#frame{--bg:#0d1424;--gold:#fcc419;--ac:#fcc419;--win:#35d07f;--loss:#da121a;--atk:#fcc419;--def:#fff;--mu:#dbe4ff;--ma:#ff7075af;}
+:root,#frame{--bg:#010D1D;--gold:#fcc419;--ac:#fcc419;--win:#35d07f;--loss:#da121a;--atk:#fcc419;--def:#fff;--mu:#dbe4ff;--ma:#ff7075af;}
 
 /* Senyera divisoria: 9 franjas iguales (5 amarillas, 4 rojas) */
 #pn{padding-top:calc(max(4px,1.6cqw) + var(--vs-top,2) * 1cqh)}

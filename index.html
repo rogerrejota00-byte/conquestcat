@@ -43,17 +43,15 @@
     <h2>Simulació</h2>
     <div class="row">
       <select id="sc"></select>
-      <input id="seed" type="number" placeholder="Llavor (opcional)">
-    </div>
-    <div class="row" data-dev>
-      <input id="ep" type="text" inputmode="numeric" maxlength="4" placeholder="Episodi inicial (opcional)">
     </div>
     <div class="row">
       <button class="g" id="bs">🎰 Simulació</button>
       <button class="g" id="bc" style="display:none">▶️ Continua</button>
-      <button class="g" id="btt" data-dev>📱 Ajustos TikTok</button>
-      <button class="g" id="cr-dead" data-dev>🪦 Caiguts</button>
-      <button class="g" id="cr-alive" data-dev>🏰 Vius</button>
+    </div>
+    <div class="row" data-dev>
+      <button class="g" id="btt">📱 Ajustos TikTok</button>
+      <button class="g" id="cr-dead">🪦 Caiguts</button>
+      <button class="g" id="cr-alive">🏰 Vius</button>
     </div>
     <div class="row">
       <button class="g" id="bx">📤 Exporta partida</button>
@@ -64,10 +62,6 @@
 
   <section class="menu-sec">
     <h2>Simulació de comarques</h2>
-    <div class="row">
-      <input id="seedc" type="number" placeholder="Llavor (opcional)">
-      <input id="epc" type="text" inputmode="numeric" maxlength="4" placeholder="Episodi inicial (opcional)" data-dev>
-    </div>
     <div class="row">
       <button class="g" id="bsc">🗺️ Simulació de comarques</button>
       <button class="g" id="bcc" style="display:none">▶️ Continua</button>
@@ -82,7 +76,16 @@
   <section class="menu-sec">
     <h2>Modo Libre</h2>
     <div class="row">
+      <select id="libre-unit" aria-label="Unitat del mapa">
+        <option value="m" selected>🏘️ Municipis</option>
+        <option value="c">🗺️ Comarques</option>
+      </select>
       <select id="sc-libre"></select>
+      <select id="libre-lives" aria-label="Vides inicials">
+        <option value="3">3 ❤️ Difícil</option>
+        <option value="5" selected>5 ❤️ Normal</option>
+        <option value="8">8 ❤️ Fàcil</option>
+      </select>
       <button class="g" id="bl-aleatori">🎲 Aleatori</button>
     </div>
     <div class="row">
