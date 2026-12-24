@@ -49,4 +49,12 @@ export const sfxX = {
   doble() {},
   /** Cambio de líder: pequeña fanfarria de tres notas. */
   leader() { play((c, t) => { ([[392, 0], [523.25, 0.11], [659.25, 0.22]] as const).forEach(([f, d]) => tone(c, "square", f, f, t + d, 0.22, 0.07)); tone(c, "triangle", 784, 784, t + 0.33, 0.4, 0.12); }); },
+  /** Rótulo entre batallas (2/3 y última): swoosh minimalista + toc cálido de madera (+ armónico suave en la última). */
+  banner(n: 2 | 3) {
+    play((c, t) => {
+      noise(c, t, 0.16, 0.045, n === 3 ? 1100 : 900);
+      tone(c, "triangle", 220, 140, t + 0.03, 0.07, 0.08);
+      if (n === 3) tone(c, "sine", 880, 880, t + 0.05, 0.18, 0.05);
+    });
+  },
 };

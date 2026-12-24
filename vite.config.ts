@@ -17,8 +17,8 @@ export default defineConfig({
         name: "Conquesta Catalunya",
         short_name: "Conquesta",
         description:
-          "Conquista los 947 municipios de Cataluña a golpe de dado. Reto diario y modo libre.",
-        lang: "es",
+          "Conquereix els 947 municipis de Catalunya a cop de dau. Simulació i mode libre.",
+        lang: "ca",
         id: ".",
         start_url: ".",
         scope: ".",
@@ -39,7 +39,7 @@ export default defineConfig({
         // + comarcas) y municipis.json quedan FUERA del precache: van por runtime
         // caching y la primera visita no los descarga todos.
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        globIgnores: ["**/escudos/**", "**/escudos_comarcas/**", "**/municipis.json", "**/*.map"],
+        globIgnores: ["**/escudos/**", "**/escudos_comarcas/**", "**/municipis.json", "**/banderas/**", "**/icons/sec_bat_esp.png", "**/icons/ult_bat_esp.png", "**/icons/vs_icon_esp.png", "**/icons/icon.png", "**/*.map"],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
@@ -47,9 +47,15 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
+            // Banderas de España: como los escudos, fuera del precache.
+            urlPattern: /\/banderas\/.*\.(?:webp|png|svg)$/,
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "banderas", expiration: { maxEntries: 60 } },
+          },
+          {
             // Datos del mapa: sirve al instante desde caché y refresca en
             // segundo plano (offline tras la primera visita).
-            urlPattern: /municipis\.json$/,
+            urlPattern: /(?:municipis|provincias)\.json$/,
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "municipis",

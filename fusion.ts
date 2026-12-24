@@ -103,7 +103,11 @@ function layout(c: FusionCtx, ids: number[]): Pos {
   return { x: (b.x + b.w / 2 + mx) / 2, y: (b.y + b.h / 2 + my) / 2, s: Math.max(40, Math.min(b.w, b.h) * 0.9) };
 }
 
-const uses = (ids: readonly number[]) => ids.map(i => `<use href="#m${i}"/>`).join("");
+
+// Un solo <path> para N municipios: recortar con cientos de <use> es lo que más cuesta por frame.
+// "M0 0" delante mantiene correcto un "d" que empiece con "m" relativa.
+const onePath = (c: FusionCtx, ids: readonly number[]) => `<path d="${ids.map(i => "M0 0" + c.M[i][3]).join("")}"/>`;
+const BIG = 80;   // a partir de aquí: onda circular, sin máscara, chispas ni contorno
 
 // ---------- escudos ----------
 interface Emb { root: SVGGElement; clip: SVGClipPathElement; inner: SVGGElement; g: SVGGElement; pos: Pos }
@@ -229,7 +233,7 @@ export function refreshEmblem(c: FusionCtx, empire: number) {
   const ids = [...c.members(empire)];
   if (ids.length <= 1) { removeEmb(empire); return; }
   const e = ensureEmb(c, empire);
-  e.clip.innerHTML = uses(ids);
+  e.clip.innerHTML = onePath(c, ids);
   e.pos = layout(c, ids);
   e.g.style.transform = tf(e.pos);
   applyEmblemFocus();
@@ -252,13 +256,14 @@ function empireVisible(c: FusionCtx, id: number, view: { x: number; y: number; w
   }
   return false;
 }
-export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: number; h: number }, opts: { scale?: number; maxSingles?: number } = {}) {
+export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: number; h: number }, opts: { scale?: number; maxSingles?: number; focusIds?: Set<number> } = {}) {
   ensureIds(c);
   const k = opts.scale ?? c.scale(), cand: number[] = [];
+  const focus = opts.focusIds;
   for (const id of c.empires()) {
     if (c.members(id).size > 1) {
       if (!empireVisible(c, id, view)) { if (embs.has(id) && !busy.has(id)) removeEmb(id); continue; }
-      if (!embs.has(id) && !busy.has(id)) refreshEmblem(c, id);
+      if (!embs.has(id) && !busy.has(id) && (!focus || focus.has(id))) refreshEmblem(c, id);
       continue;
     }
     const m = c.M[id], r = m[10];
@@ -269,14 +274,17 @@ export function syncEmblems(c: FusionCtx, view: { x: number; y: number; w: numbe
   cand.sort((a, b) => c.M[b][10] - c.M[a][10]);
   const want = new Set(cand.slice(0, opts.maxSingles ?? MAX_SINGLES));
   for (const id of [...singles.keys()]) if (!want.has(id)) dropSingle(id);
+  let fresh = 0;
+  want.forEach(id => { if (!singles.has(id) && (!focus || focus.has(id))) fresh++; });
+  const fade = !reduced() && fresh <= 20;   // muchos a la vez (zoom out): sin fundido, para no lanzar decenas de animaciones
   want.forEach(id => {
     if (singles.has(id)) return;
+    if (focus && !focus.has(id)) return;   // no crear escudos fuera del foco de batalla
     const m = c.M[id], s = m[10] * 1.84;
     const img = acquireSingle(c, id, m[8] - s / 2, m[9] - s / 2, s);
     if (img.parentNode !== c.emb) c.emb.appendChild(img);
     singles.set(id, img);
-    if (reduced()) img.style.opacity = String(SINGLE_OPACITY);
-    else animate(img, [{ opacity: 0 }, { opacity: SINGLE_OPACITY }], { duration: 220 });
+    if (fade) animate(img, [{ opacity: 0 }, { opacity: SINGLE_OPACITY }], { duration: 220 });
   });
   applyEmblemFocus();
 }
@@ -309,6 +317,7 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   const [ox, oy] = j.origin;
   const id = ++uid;
   const merged = [...j.kept, ...j.gained];
+  const big = j.gained.length > BIG;
   const k = 1 / Math.max(1e-6, c.scale());            // unidades de mapa por píxel
   const color = c.color(j.winner);
 
@@ -318,13 +327,13 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   const bp = el("path", { d: border, style: "fill:none;stroke:none;vector-effect:none" }, fxg);   // solo para medir
   // frontera compartida que se disuelve con la animacion (capa superior fx, encima de todo)
   // [ROLLBACK] stroke-width:1 → 0.5, opacity:1 → 0.6 para que contourEl sobresalga
-  const borderDissolve = j.border && j.border.length > 0 ? el("path", { d: j.border, style: `${PS}stroke:${color};stroke-width:0.5;opacity:0.6;vector-effect:non-scaling-stroke` }, fxg) : null;
+  const borderDissolve = !big && j.border && j.border.length > 0 ? el("path", { d: j.border, style: `${PS}stroke:${color};stroke-width:0.5;opacity:0.6;vector-effect:non-scaling-stroke` }, fxg) : null;
   // contorno exterior del nuevo territorio: trazo progresivo (stroke-dashoffset recorre la línea)
   // [ROLLBACK] stroke-width:2 → 3 para que el contorno blanco sobresalga sobre borderDissolve
-  const contourEl = j.contour && j.contour.length > 0 ? el("path", { d: j.contour, style: `${PS}stroke:#fff;stroke-width:3;opacity:1;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1` }, fxg) : null;
+  const contourEl = !big && j.contour && j.contour.length > 0 ? el("path", { d: j.contour, style: `${PS}stroke:#fff;stroke-width:3;opacity:1;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1` }, fxg) : null;
   let contourLen = 0;
   if (contourEl) { contourLen = contourEl.getTotalLength(); contourEl.style.strokeDasharray = String(contourLen); contourEl.style.strokeDashoffset = String(contourLen); }
-  const BL = bp.getTotalLength(), NB = 200;
+  const BL = big ? 0 : bp.getTotalLength(), NB = big ? 0 : 200;
   const pts: [number, number][] = [];
   for (let n = 0; n < NB; n++) { const q = bp.getPointAtLength((BL * n) / (NB - 1)); pts.push([q.x, q.y]); }
 
@@ -333,7 +342,7 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   for (const i of j.gained) {
     const r = c.bb(i);
     for (const [x, y] of [[r.x, r.y], [r.x + r.width, r.y], [r.x, r.y + r.height], [r.x + r.width, r.y + r.height]]) {
-      let dm = 1e12;
+      let dm = big ? Math.hypot(x - ox, y - oy) : 1e12;
       for (const p of pts) dm = Math.min(dm, Math.hypot(x - p[0], y - p[1]));
       R = Math.max(R, dm);
     }
@@ -343,17 +352,24 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   // --- escudos: preparar el del ganador y desvanecer el del perdedor ---
   const e = ensureEmb(c, j.winner);
   busy.add(j.winner);
-  for (const i of merged) dropSingle(i);
+  for (const i of merged) {
+    const img = big ? singles.get(i) : undefined;
+    if (img) { singles.delete(i); releaseSingle(img); } else dropSingle(i);   // en masa: sin decenas de fundidos
+  }
   const w0 = c.M[j.winner];
   const hadBig = e.pos.s > 0;
   const prev: Pos = hadBig ? { ...e.pos } : { x: w0[8], y: w0[9], s: w0[10] * 1.84 };
   e.pos = layout(c, merged);
-  e.clip.innerHTML = uses(merged);
+  e.clip.innerHTML = onePath(c, merged);
   // máscara temporal (mask-type:alpha): lo que ya era del ganador (si ya tenía escudo grande) + la MISMA marea que el color
-  const mask = el("mask", { id: "fm" + id, maskUnits: "userSpaceOnUse", x: -1e5, y: -1e5, width: 3e5, height: 3e5, style: "mask-type:alpha" }, c.defs);
-  mask.innerHTML = (hadBig ? uses(j.kept) : "") + `<path d="${border}" style="${PS}stroke:#fff;stroke-width:0"/>`;
-  const wave = mask.lastElementChild as SVGPathElement;
-  e.inner.setAttribute("mask", `url(#fm${id})`);
+  const mb = box(c, merged), pad = Math.max(mb.w, mb.h) * 0.5 + 10;   // máscara ajustada al territorio: mucho menos que rasterizar
+  const mask = big ? null : el("mask", { id: "fm" + id, maskUnits: "userSpaceOnUse", x: mb.x - pad, y: mb.y - pad, width: mb.w + 2 * pad, height: mb.h + 2 * pad, style: "mask-type:alpha" }, c.defs);
+  let wave: SVGPathElement | null = null;
+  if (mask) {
+    mask.innerHTML = (hadBig ? onePath(c, j.kept) : "") + `<path d="${border}" style="${PS}stroke:#fff;stroke-width:0"/>`;
+    wave = mask.lastElementChild as SVGPathElement;
+    e.inner.setAttribute("mask", `url(#fm${id})`);
+  }
   e.g.style.transform = tf(e.pos);
   // escudo del ganador a opacidad total durante la fusión
   const wImg = e.g.firstElementChild as SVGImageElement | null;
@@ -365,13 +381,15 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   // --- marea de color: capa POR DEBAJO de los escudos, recortada al territorio conquistado ---
   const gb = box(c, j.gained);
   const gclip = el("clipPath", { id: "fgc" + id }, c.defs);
-  gclip.innerHTML = uses(j.gained);
+  gclip.innerHTML = onePath(c, j.gained);
   const under = el("g", { "pointer-events": "none" });
   c.emb.parentNode!.insertBefore(under, c.emb);
   const TU = el("g", { "clip-path": `url(#fgc${id})` }, under);
-  const glow = el("path", { d: border, style: `${PS}stroke:${color};stroke-width:0;opacity:0` }, TU);
-  const ring = el("path", { d: border, style: `${PS}stroke:#fff;stroke-width:0;opacity:0` }, TU);
-  const disc = el("path", { d: border, style: `${PS}stroke:${color};stroke-width:0` }, TU);
+  const glow = big ? null : el("path", { d: border, style: `${PS}stroke:${color};stroke-width:0;opacity:0` }, TU);
+  const ring = big ? null : el("path", { d: border, style: `${PS}stroke:#fff;stroke-width:0;opacity:0` }, TU);
+  const disc = big
+    ? el("circle", { cx: ox, cy: oy, r: 0, fill: color }, TU)
+    : el("path", { d: border, style: `${PS}stroke:${color};stroke-width:0` }, TU);
 
   // --- flash de impacto (encima) ---
   const T = el("g", { "clip-path": `url(#fgc${id})` }, fxg);
@@ -380,12 +398,15 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   // --- chispas: nacen en puntos de la frontera y salen hacia el interior del territorio perdido ---
   const inGained = (x: number, y: number) => {
     const pt = new DOMPoint(x, y);
-    for (const i of j.gained) if (c.P[i].isPointInFill(pt)) return true;
+    for (const i of j.gained) {
+      const r = c.bb(i);   // filtro barato antes de isPointInFill
+      if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height && c.P[i].isPointInFill(pt)) return true;
+    }
     return false;
   };
   const off = Math.max(2, 3 * k);
   const sparks: { x: number; y: number; nx: number; ny: number; v: number; l: number }[] = [];
-  for (let n = 0; n < 36; n++) {
+  for (let n = 0; n < (big ? 0 : 36); n++) {
     const v = 0.45 + rnd(n * 78.2) * 0.55, l = 8 + rnd(n * 37.7) * 16;
     if (BL < 1) { const a = (n / 36) * Math.PI * 2; sparks.push({ x: ox, y: oy, nx: Math.cos(a), ny: Math.sin(a), v, l }); continue; }
     const s0 = BL * rnd(n * 12.9 + 1), p = bp.getPointAtLength(s0);
@@ -398,14 +419,15 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
   const sw = el("path", { style: `${PS}stroke:#fff;stroke-width:${2 * k}` }, fxg);
   const sc = el("path", { style: `${PS}stroke:${color};stroke-width:${3.2 * k}` }, fxg);
 
-  let raf = 0, finished = false, resolve!: () => void, paintedGained = false;
+  let raf = 0, finished = false, resolve!: () => void, painted = 0;
+  const paintUpTo = (n: number) => { while (painted < Math.min(n, j.gained.length)) c.paint(j.gained[painted++]); };
   const done = new Promise<void>(r => (resolve = r));
 
   const abort = () => {                                // reinicio: limpiar sin pintar
     if (finished) return;
     finished = true; cancelAnimationFrame(raf);
-    fxg.remove(); under.remove(); gclip.remove(); mask.remove();
-    e.inner.removeAttribute("mask"); busy.delete(j.winner); live.delete(abort); resolve();
+    fxg.remove(); under.remove(); gclip.remove(); mask?.remove();
+    e.inner.removeAttribute("mask"); e.inner.style.opacity = ""; busy.delete(j.winner); live.delete(abort); resolve();
   };
   live.add(abort);
   const finish = () => {
@@ -413,8 +435,8 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
     finished = true;
     cancelAnimationFrame(raf);
     live.delete(abort); busy.delete(j.winner);
-    if (!paintedGained) j.gained.forEach(c.paint);   // color definitivo (la marea ya cubre todo, sin salto)
-    e.inner.removeAttribute("mask"); mask.remove();    // en reposo no hay máscara
+    paintUpTo(j.gained.length);                        // nada queda sin pintar
+    e.inner.removeAttribute("mask"); e.inner.style.opacity = ""; mask?.remove();
     fxg.remove(); under.remove(); gclip.remove();
     resolve();
   };
@@ -428,11 +450,16 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
     const w = 2 * R * easeInOut(tb);                   // grosor del trazo = 2 × distancia recorrida desde la frontera
 
     flash.setAttribute("opacity", String(t < 0.14 ? Math.sin((t / 0.14) * Math.PI) * 0.5 : 0));
-    disc.style.strokeWidth = String(w);
-    wave.style.strokeWidth = String(w);                // el escudo se revela con exactamente la misma forma
     const ringOp = tb <= 0 || tb >= 1 ? 0 : 1 - Math.pow(tb, 4);
-    ring.style.strokeWidth = String(w + 4.8 * k); ring.style.opacity = String(ringOp);
-    glow.style.strokeWidth = String(w + 32 * k); glow.style.opacity = String(ringOp * 0.4);
+    if (big) {
+      disc.setAttribute("r", String(R * easeInOut(tb)));
+      e.inner.style.opacity = String(0.35 + 0.65 * tb);
+    } else {
+      disc.style.strokeWidth = String(w);
+      wave!.style.strokeWidth = String(w);             // el escudo se revela con la misma forma
+      ring!.style.strokeWidth = String(w + 4.8 * k); ring!.style.opacity = String(ringOp);
+      glow!.style.strokeWidth = String(w + 32 * k); glow!.style.opacity = String(ringOp * 0.4);
+    }
     if (borderDissolve) borderDissolve.style.opacity = String(Math.max(0, 1 - tb));
     if (contourEl) contourEl.style.strokeDashoffset = String(contourLen * Math.max(0, 1 - easeOut(tb)));
 
@@ -448,7 +475,8 @@ export function playFusion(c: FusionCtx, j: FusionJob): { done: Promise<void>; c
     sw.setAttribute("d", dw); sw.style.opacity = String(fade);
     sc.setAttribute("d", dc); sc.style.opacity = String(fade * 0.9);
 
-    if (!paintedGained && t >= 1 - 200 / D) { j.gained.forEach(c.paint); paintedGained = true; }
+    // la marea ya cubre todo en t=0.8: se pinta por lotes debajo, sin un frame pesado al final
+    if (t > 0.8) paintUpTo(Math.ceil(j.gained.length * Math.min(1, (t - 0.8) / 0.18)));
     if (t < 1) raf = requestAnimationFrame(run); else finish();
   };
   raf = requestAnimationFrame(run);

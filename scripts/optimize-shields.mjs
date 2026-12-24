@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Optimiza los escudos originales y genera el manifiesto de los que existen.
+ * Recorta, encuadra y optimiza los escudos, y genera el manifiesto de los que existen.
  *
  *   escudos_src/<codi INE>.png            →  public/escudos/<codi>.webp
  *   escudos_comarcas_src/<Comarca>.png    →  public/escudos_comarcas/<Comarca>.webp
  *   (+)                                   →  src/escudos-disponibles.ts
  *
- * Lado mayor ≤ 320 px (sin ampliar), transparencia conservada, WebP calidad 88.
- * Incremental: se salta lo que ya está generado y es más nuevo que el original (usa --force para rehacer todo).
+ * Quita el margen transparente y coloca cada escudo en un lienzo cuadrado de SIZE px,
+ * centrado en horizontal y apoyado abajo. WebP calidad 88.
+ * Incremental: usa --force para rehacer todo (necesario si cambias el recorte).
  *
  * Uso:  npm i -D sharp  &&  node scripts/optimize-shields.mjs [--force] [--size=320] [--quality=88]
  */
@@ -43,6 +44,26 @@ async function pool(items, fn, n = Math.max(2, cpus().length)) {
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) await fn(items[i++]); }));
 }
 
+// Recorta al primer píxel visible (alfa > 20)
+async function recortado(from) {
+  const { data, info } = await sharp(from, { limitInputPixels: false })
+    .rotate().toColourspace("srgb").ensureAlpha()
+    .raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * channels + 3] > 20) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+  }
+  if (x1 < 0) throw new Error("imagen vacía");
+  return sharp(data, { raw: { width, height, channels }, limitInputPixels: false })
+    .extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 });
+}
+
 async function run(job) {
   const srcDir = path.join(ROOT, job.src), outDir = path.join(ROOT, job.out);
   if (!existsSync(srcDir)) { console.warn(`⚠ no existe ${job.src}/ — se omite`); return { ...job, names: [], inB: 0, outB: 0, done: 0, skipped: 0, failed: 0, removed: 0 }; }
@@ -62,14 +83,17 @@ async function run(job) {
       if (!FORCE && existsSync(to) && (await stat(to)).mtimeMs >= st.mtimeMs) {
         skipped++; outB += (await stat(to)).size; names.add(name); return;
       }
-      await sharp(from, { limitInputPixels: false })
-        .rotate()                                           // respeta EXIF
-        .resize(SIZE, SIZE, { fit: "inside", withoutEnlargement: true })
+      await (await recortado(from))
+        .resize(SIZE, SIZE, {
+          fit: "contain",
+          position: "bottom",
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+        })
         .webp({ quality: QUALITY, alphaQuality: 100, effort: 5 })
         .toFile(to);
       outB += (await stat(to)).size; done++; names.add(name);
     } catch (e) {
-      failed++; console.error(`✗ ${job.src}/${f}: ${e.message}`);
+      failed++; names.add(name); console.error(`✗ ${job.src}/${f}: ${e.message}`);
     }
   });
 
@@ -77,8 +101,10 @@ async function run(job) {
   for (const f of await readdir(outDir)) {
     if (f.endsWith(".webp") && !names.has(nfc(f.slice(0, -5)))) { await rm(path.join(outDir, f)); removed++; }
   }
+  // el manifiesto solo incluye los WebP que existen de verdad
+  for (const n of names) if (!existsSync(path.join(outDir, n + ".webp"))) names.delete(n);
   console.log(`${job.label}: ${files.length} originales · ${orphanFiles.length} huérfanas excluidas · ${done} generados · ${skipped} al día · ${failed} fallos · ${mb(inB)} → ${mb(outB)}`);
-  return { ...job, names: [...names].sort(), inB, outB, done, skipped, failed, removed, skippedOrphans: orphanFiles.length };
+  return { ...job, names: [...names].sort(), inB, outB, done, skipped, failed, removed };
 }
 
 const results = [];

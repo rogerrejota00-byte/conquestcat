@@ -3,12 +3,14 @@
 y no contengan mojibake (doble codificación UTF-8 -> cp1252 -> UTF-8).
 
 Uso: python scripts/check-encoding.py [fichero ...]
-Sin argumentos revisa src/, public/, scripts/ (excluye node_modules y dist).
+Sin argumentos revisa los ficheros de raíz, src/, public/ y scripts/
+(excluye node_modules y dist).
 """
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ROOT_FILES = ["README.md", "vite.config.ts", "package.json", "tsconfig.json"]
 
 # Secuencias típicas de mojibake UTF-8 interpretado como cp1252
 MOJIBAKE = ["Ã", "â€", "ðŸ", "Â»", "ï¸", "Â·", "Â¿", "Â¡", "Â", "â€™", "â€“", "â€”", "â€"]
@@ -34,7 +36,7 @@ def main(files: list[str]) -> int:
     if files:
         targets = [Path(f) for f in files]
     else:
-        targets = []
+        targets = [Path(f) for f in ROOT_FILES]
         for carpeta in ["src", "public", "scripts"]:
             for p in (ROOT / carpeta).rglob("*"):
                 if p.is_file() and p.suffix.lower() in {".ts", ".js", ".mjs", ".py", ".html", ".css", ".json", ".md", ".txt"}:

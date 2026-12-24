@@ -1,411 +1,123 @@
-/* ============================================================
-   Conquesta Catalunya · public-ui.css  —  LAYOUT 50 / 50 (público, desarrollo y TikTok)
-   ┌──────────────────────────────┐
-   │  MAPA (50 % superior)        │   zoom y arrastre dentro de su mitad
-   ├══ SENYERA (divisoria) ═══════┤
-   │  HUD  «imperis · episodi…»   │
-   │  TARJETAS (todo el ancho)    │   mitad inferior = un solo panel oscuro
-   │  [Següent] [×1 ×3 ×10] 🔊💾✕ │   dock de controles (solo modo público)
-   └──────────────────────────────┘
-   Márgenes: público → 10 px a cada lado (tope 900 px en pantallas anchas).
-             TikTok  → los de «Zones lliures» (izq./dcha./abajo); el panel sigue llegando hasta el borde del lienzo.
-   Este fichero va el último y se impone a style.css / sim-ui.css (prefijo «html body» para ganar en especificidad).
-   ============================================================ */
-
 #app{position:relative}
 :root{--sen:linear-gradient(#fcc419 0 20%,#da121a 20% 40%,#fcc419 40% 60%,#da121a 60% 80%,#fcc419 80%)}
-
-/* ---------- Márgenes del bloque inferior ---------- */
-body{
-  --ml:max(10px,calc((100% - 900px) / 2));
+body{--ml:max(10px,calc((100% - 900px) / 2));
   --mr:max(10px,calc((100% - 900px) / 2));
-  --mb:calc(10px + var(--safe-b));
-  --pnb:var(--mb);                                     /* borde inferior de las tarjetas */
-  /* Ajustables desde «Ajustos TikTok» (main.ts → applyTT). Fuera del modo TikTok valen siempre estos valores. */
-  --split:50%;                                         /* línea mapa / panel */
-  --hud-y:0%;--cards-y:0%;                             /* desplazamiento vertical del HUD y de las tarjetas (% del alto) */
-  --k-emb:1;--k-name:1;--k-chip:1;--k-die:1;--k-sum:1;--k-gap:1;   /* multiplicadores de tamaño */
-}
+  --mb:calc(10px + var(--safe-b));}
 body.tiktok{--ml:calc(var(--tt-left) * 1%);--mr:calc(var(--tt-right) * 1%);--mb:calc(var(--tt-bottom) * 1%)}
-/* En simulación pública las tarjetas suben lo que mide el dock de controles */
-body.sim:not(.tiktok){--pnb:calc(var(--ctl-h,0px) + 18px + var(--safe-b))}
-
-/* ---------- Mitad superior: mapa ---------- */
-body.playing #map{top:0;bottom:auto;height:var(--split)}      /* style.css fija #map{height:100%}: hay que sustituirlo */
-
-/* ---------- Mitad inferior: panel oscuro con la senyera como divisoria ---------- */
-#lower{display:none;position:absolute;z-index:2;left:0;right:0;top:var(--split);bottom:0;pointer-events:none;
-  background:linear-gradient(180deg,#101a2b 0,#0a111d 100%)}
-body.playing #lower{display:block}
-#lower::before{content:"";position:absolute;left:0;right:0;top:-3px;height:6px;background:var(--sen);
-  box-shadow:0 0 16px rgba(252,196,25,.35)}
-/* el degradado difuminado del modo TikTok antiguo sobra: ahora el panel es este */
+body.playing #map{top:0;bottom:0;left:0;width:100%;height:100%}
 body.tiktok.playing #frame::after{display:none}
-
-/* ---------- HUD de estado: línea sutil bajo la senyera ----------
-   (prefijo «html body.playing»: tiene que ganar a «body.tiktok #hd» de style.css y sim-ui.css) */
-html body.playing #hd{left:var(--ml);right:var(--mr);margin:0;width:auto;max-width:none;top:calc(var(--split) + 8px + var(--hud-y));bottom:auto;
-  height:20px;padding:0;justify-content:center;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--mu);opacity:.9;
-  background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-html body.playing #hd b{color:var(--tx);font-weight:700}
-html body.playing #hd::after{content:none}
-
-/* ---------- Tarjetas: ocupan el hueco entre el HUD y el borde inferior (o el dock) ---------- */
-html body #pn{left:var(--ml);right:var(--mr);margin:0;width:auto;top:calc(var(--split) + 30px + var(--cards-y));bottom:calc(var(--pnb) - var(--cards-y));
-  display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;
-  container-type:size}                               /* cqw / cqh de las tarjetas = tamaño real de este hueco */
-html body #pn:empty{display:none}
-html body.playing #pn:not(:has(.versus)){padding:0;border:0;border-radius:0;box-shadow:none;background:none;
-  -webkit-backdrop-filter:none;backdrop-filter:none;text-align:center;align-items:center}
-
-html body.playing #pn .versus{--u:min(1cqw,.8cqh);width:100%;padding-bottom:10px;overflow:visible;
-  background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-html body #pn .versus::after{top:4%;bottom:14px;opacity:.7}
-
-/* Cada tarjeta es una rejilla:  rol / escudo + nombre / hab. · mun. / [dados en vertical | resultado]
-   Tamaños: salen del alto Y del ancho del hueco × el multiplicador de los ajustes (--k-*). */
-html body #pn .vs-card{
-  --reel-fs:calc(min(5.6cqh,5cqw) * var(--k-name));--reel-h:calc(var(--reel-fs) * 2.45);
-  --emb:calc(min(22cqh,19cqw) * var(--k-emb));
-  --chip-fs:calc(min(3.8cqh,3.2cqw) * var(--k-chip));
-  --sum-fs:calc(min(4.6cqh,4.4cqw) * var(--k-sum));--sum-h:auto;--sumw:calc(var(--sum-fs) * 5.4);
-  --die:calc(min(9cqh,10cqw) * var(--k-die));
-  display:grid;grid-template-columns:auto var(--sumw);justify-content:center;justify-items:center;align-content:start;
-  column-gap:calc(var(--u) * 1.5);row-gap:calc(var(--u) * .5 * var(--k-gap));
-  padding:calc(var(--u) * 1.2) calc(var(--u) * .6) 0;
-  background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none}
-html body #pn .vs-card.atk{padding-right:calc(var(--u) * 2.4)}
-html body #pn .vs-card.def{padding-left:calc(var(--u) * 2.4)}
-html body #pn .vs-card::before{content:none}
-html body #pn .vs-role,html body #pn .vs-name,html body #pn .vs-chips{grid-column:1 / -1}
-
-/* rol: etiqueta centrada arriba */
-html body #pn .vs-role{position:static;justify-self:center;border-radius:99px;padding:2px 11px;font-size:min(3.4cqh,2.8cqw);letter-spacing:.16em}
-
-/* escudo grande en primer plano + nombre ancho debajo (2 líneas máx., con «…» si no cabe) */
-html body #pn .vs-name{width:100%;height:auto;min-height:calc(var(--emb) + var(--u) * .5 * var(--k-gap) + var(--reel-h));justify-content:flex-start;gap:calc(var(--u) * .5 * var(--k-gap))}
-html body #pn .vs-emb{position:static;transform:none;z-index:auto;width:var(--emb);height:var(--emb);aspect-ratio:auto;opacity:1;
-  -webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 12px color-mix(in srgb,var(--c) 40%,transparent))}
-html body #pn .reel{align-items:flex-end}            /* el nombre queda pegado a los datos de debajo */
-html body #pn .reel b{text-overflow:ellipsis}
-
-/* hab. · mun. justo bajo el nombre, con poco margen */
-html body #pn .vs-chips{margin-top:calc(var(--u) * -.5);font-size:var(--chip-fs);color:var(--mu)}
-
-/* dados en vertical, resultado centrado a su derecha */
-html body #pn .vs-dice{grid-column:1;flex-direction:column;height:auto;min-height:0;margin:0;gap:calc(var(--die) * .1);justify-content:center;align-items:center}
-html body #pn .vs-sum{grid-column:2;align-self:center;flex-direction:column;height:auto;margin:0;gap:.15em}
-html body #pn .vs-sum .f{font-size:.85em;font-weight:600;color:var(--tx);opacity:.85;white-space:nowrap}
-html body #pn .vs-sum small{font-size:.9em;color:var(--mu)}
-
-/* ganador / perdedor */
-html body #pn .vs-card.win{background:radial-gradient(90% 58% at 50% 36%,rgba(53,208,127,.2),transparent 72%)}
-html body #pn .vs-card.win .reel b{color:#eafff2;text-shadow:0 0 16px var(--win)}
-html body #pn .vs-card.lose{opacity:.55;filter:grayscale(.6)}
-html body #pn .vs-card.lose .reel b{text-decoration:line-through;text-decoration-thickness:2px}
-html body #pn .vs-card.lose::after{content:none}
-
-/* barra de fuerza: fina y redondeada bajo el duelo */
-html body #pn .vs-bar{height:5px;border-radius:99px;overflow:hidden}
-
-/* ---------- Alertas y popups sobre ambas mitades ---------- */
-html body #massacre{left:var(--ml);right:var(--mr);margin:0 auto;width:fit-content;max-width:calc(100% - var(--ml) - var(--mr));bottom:calc(100% - var(--split) + 14px);
-  padding:5px 11px;font-size:12px;background:rgba(232,50,60,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-body:not(.tiktok) #rank{left:var(--ml);right:var(--mr);bottom:var(--pnb)}
-
-/* ---------- Dock de controles (solo modo público; en TikTok los botones quedan fuera del lienzo) ---------- */
-body.sim:not(.tiktok) #ctl{position:absolute;z-index:5;left:var(--ml);right:var(--mr);bottom:calc(10px + var(--safe-b));margin:0;width:auto;
-  flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px;
-  border-radius:calc(var(--rd,14px) + 4px);
-  background:linear-gradient(180deg,rgba(32,42,62,.7),rgba(16,22,34,.7));
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  border:var(--bw,1px) solid var(--bc,rgba(255,255,255,.16));
-  box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
-
-/* «Següent batalla»: botón principal. Siempre ocupa su sitio (sin saltos): apagado cuando no toca, brillante cuando toca */
-body:not(.tiktok) #nx{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;
-  padding:12px 18px;font-size:15px;letter-spacing:.01em;border-radius:12px;
-  box-shadow:0 6px 22px rgba(252,196,25,.3);animation:nx-glow 1.8s ease-in-out infinite;
+body.sim:not(.tiktok) #ctl{position:absolute;z-index:5;left:var(--ml);right:var(--mr);bottom:calc(8px + var(--safe-b));margin:0;width:auto;
+  flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;
+  border-radius:14px;
+  background:rgba(16,24,39,.9);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
+body:not(.tiktok) #nx{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;margin:0;
+  padding:8px 14px;font-size:13.5px;font-weight:700;letter-spacing:.01em;border-radius:10px;
+  box-shadow:0 4px 14px rgba(252,196,25,.28);animation:nx-glow 1.8s ease-in-out infinite;
   transition:opacity .2s,filter .2s}
 body:not(.tiktok) #nx[hidden]{display:flex;visibility:visible;opacity:.3;filter:grayscale(.9);
   pointer-events:none;animation:none;box-shadow:none}
 @keyframes nx-glow{0%,100%{box-shadow:0 6px 22px rgba(252,196,25,.28)}50%{box-shadow:0 6px 30px rgba(252,196,25,.55)}}
-
-body:not(.tiktok) #simnav{flex:1 1 auto;flex-wrap:nowrap;justify-content:space-between;gap:8px}
-#simnav .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:rgba(255,255,255,.06);
+body:not(.tiktok) #simnav{flex:0 1 auto;flex-wrap:nowrap;justify-content:flex-end;gap:6px}
+#simnav .seg{display:flex;gap:2px;padding:2px;border-radius:10px;background:rgba(255,255,255,.06);
   box-shadow:inset 0 0 0 1px var(--line)}
-body:not(.tiktok) #simnav .seg button{padding:7px 12px;font-size:13px;border-radius:10px;min-width:42px}
+body:not(.tiktok) #simnav .seg button{padding:5px 10px;font-size:12px;border-radius:8px;min-width:36px}
 body:not(.tiktok) #simnav .seg button.g{background:transparent;box-shadow:none;color:var(--mu)}
-#simnav .ico{display:flex;gap:6px}
-body:not(.tiktok) #simnav .ico button{width:42px;height:38px;padding:0;display:grid;place-items:center;font-size:17px;border-radius:12px}
-body:not(.tiktok) #simnav .ico #sx{color:#ff8b92}
-
-/* Repetir sorteo/batalla (solo desarrollo): fila propia encima del dock */
-body:not(.tiktok) #redo{flex:1 1 100%;order:-1}
-
-/* Pantallas anchas: todo en una sola fila */
-@media (min-width:560px){body:not(.tiktok) #nx{flex:1 1 auto}}
-@media (prefers-reduced-motion:reduce){body:not(.tiktok) #nx{animation:none}}
-
-/* ---------- Panel «Ajustos TikTok»: en pantallas anchas va a un lado para no tapar el duelo mientras se ajusta ---------- */
-@media (min-width:900px){html body #ttcfg{left:auto;right:0;bottom:auto;top:0;transform:none;width:360px;max-height:100dvh;border-radius:0 0 0 14px}}
-
-/* ===== Ajustes v8 ===== */
-/* sin barra de progreso */
-html body #pn .vs-bar{display:none}
-
-/* HUD: texto pegado justo bajo la senyera */
-html body.playing #hd{top:calc(var(--split) + 6px + var(--hud-y))}
-
-/* nombre siempre en la misma posición: se reserva el hueco del escudo aunque aún no esté */
-html body #pn .vs-name:not(:has(.vs-emb))::before{content:"";flex:none;width:var(--emb);height:var(--emb)}
-
-/* dados en la parte interna (junto a la costura), resultado en la externa */
-html body #pn .vs-card.atk{grid-template-columns:var(--sumw) auto}
-html body #pn .vs-card.def{grid-template-columns:auto var(--sumw)}
-html body #pn .vs-card.atk .vs-sum{grid-column:1;grid-row:4}
-html body #pn .vs-card.atk .vs-dice{grid-column:2;grid-row:4}
-html body #pn .vs-card.def .vs-dice{grid-column:1;grid-row:4}
-html body #pn .vs-card.def .vs-sum{grid-column:2;grid-row:4}
-/* más margen superior en los dados */
-html body #pn .vs-dice{margin-top:calc(var(--die) * .35)}
-/* sin marca de posición de dados vacíos */
-html body #pn .die.off{visibility:hidden;background:none;box-shadow:none;font-size:0}
-
-/* rol: dorado, sin fondo; verde si gana, rojo si pierde */
-html body #pn .vs-role{background:none;color:var(--gold);padding:2px 0}
-html body #pn .vs-card.win .vs-role{color:var(--win)}
-html body #pn .vs-card.lose .vs-role{color:var(--loss)}
-
-/* resultado: neutro; verde solo en el ganador; sin subrayados ni brillos */
-html body #pn .vs-sum .r{color:var(--tx);background:rgba(255,255,255,.08);box-shadow:none;text-shadow:none}
-html body #pn .vs-card.win .vs-sum .r{color:var(--win);background:rgba(53,208,127,.16);box-shadow:none;text-shadow:none}
-html body #pn .vs-card.lose .vs-sum .r{color:var(--mu);background:rgba(255,255,255,.05)}
-
-/* ganador: fondo muy sutil que se desvanece antes de los bordes (sin corte), sin neón ni línea */
-html body #pn .vs-card.win{box-shadow:none;background:radial-gradient(closest-side at 50% 42%,rgba(53,208,127,.13),transparent)}
-html body #pn .reel.locked b,html body #pn .vs-card.win .reel b{text-shadow:none}
-html body #pn .vs-card.win .reel b{color:var(--tx)}
-/* perdedor: se atenúa el contenido pero no la etiqueta de rol; sin tachado ni gris */
-html body #pn .vs-card.lose{opacity:1;filter:none}
-html body #pn .vs-card.lose .vs-name,html body #pn .vs-card.lose .vs-chips,html body #pn .vs-card.lose .vs-dice{opacity:.55}
-html body #pn .vs-card.lose .reel b{text-decoration:none}
-
-
-/* ===== Ajustes v8.1 (móvil) ===== */
-/* el contenido nunca sube por encima del hueco: si sobra altura se centra, si falta crece hacia abajo */
-html body #pn{justify-content:flex-start}
-html body.playing #pn .versus{margin-block:auto}
-html body #pn .vs-dice{margin-top:calc(var(--die) * .15)}
-
-/* dock: la fila de velocidad/iconos hace salto de línea en vez de salirse de la pantalla */
+#simnav .ico{display:flex;gap:4px}
+body:not(.tiktok) #simnav .ico button{width:34px;height:32px;padding:0;display:grid;place-items:center;font-size:15px;border-radius:9px}
+body:not(.tiktok) #simnav .ico #sx{color:#da121a}
+@media (min-width:560px){
+body:not(.tiktok) #nx{flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){
+body:not(.tiktok) #nx{animation:none}
+}
+@media (max-width:520px){
+body.sim:not(.tiktok) #ctl{min-height:0}
+body:not(.tiktok) #nx{flex:1 1 100%;padding:8px 12px}
+body:not(.tiktok) #simnav{flex:1 1 100%;justify-content:space-between}
+}
+@media (min-width:900px){
+html body #ttcfg{left:auto;right:0;bottom:auto;top:0;transform:none;width:360px;max-height:100dvh;border-radius:0 0 0 14px}
+}
 body:not(.tiktok) #simnav{flex-wrap:wrap;min-width:0}
 #simnav .seg{min-width:0;flex-wrap:wrap}
 @media(max-width:600px){
-  body:not(.tiktok) #simnav .seg button{padding:7px 9px;min-width:34px;font-size:12px}
-  body:not(.tiktok) #simnav .ico button{width:38px;height:36px;font-size:16px}
+body:not(.tiktok) #simnav .seg button{padding:7px 9px;min-width:34px;font-size:12px}
+body:not(.tiktok) #simnav .ico button{width:38px;height:36px;font-size:16px}
 }
-
-
-/* ===== Ajustes v8.2 ===== */
-/* resultado: solo cambia el color de la tipografía (sin fondo ni subrayado) */
-html body #pn .vs-sum .r,html body #pn .vs-card.win .vs-sum .r,html body #pn .vs-card.lose .vs-sum .r{background:none;box-shadow:none;text-shadow:none;border-radius:0;padding:0}
-/* nombre pegado al escudo (arriba del hueco de 2 líneas) */
-html body #pn .vs-name{gap:calc(var(--u) * .1)}
-html body #pn .reel{align-items:flex-start}
-
-
-/* ===== Ajustes v8.3 · modo TikTok: controles FUERA del lienzo, con altura reservada desde el inicio =====
-   Antes #ctl solo existía al empezar la simulación (display:none en el menú) y el lienzo 9:16 se recalculaba y encogía de golpe.
-   Ahora ocupa siempre el mismo hueco (invisible fuera de la simulación), así el tamaño es estable desde el arranque. */
 body.tiktok #ctl{display:flex;min-height:68px;visibility:hidden}
 body.tiktok.sim #ctl{visibility:visible}
-
-
-/* ===== Ajustes v9 ===== */
-/* HUD arriba, en el margen de la zona segura: dorado, simple, con contorno oscuro para leerse sobre el mapa */
-html body.playing #hd{top:calc(var(--tt-top) * 1% + var(--safe-t) + 6px + var(--hud-y));height:22px;opacity:1;
-  color:var(--gold);font-size:12.5px;font-weight:700;letter-spacing:.06em;
-  text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.7)}
-html body.playing #hd b{color:var(--gold);font-weight:800}
-html body.playing #hd #h2::before{color:var(--gold)}
-/* tarjetas más arriba (el HUD ya no está bajo la senyera) */
-html body #pn{top:calc(var(--split) + 14px + var(--cards-y))}
-
-/* hab. · mun. pegados al nombre; el nombre ocupa solo las líneas que necesita */
-html body #pn .vs-name{min-height:calc(var(--emb) + var(--reel-fs) * 1.2)}
-html body #pn .reel{height:auto;min-height:calc(var(--reel-fs) * 1.2)}
-html body #pn .vs-chips{margin-top:calc(var(--u) * -.4)}
-
-/* sin copa; perdedor mucho más apagado (el rol sigue en rojo) */
-html body #pn .vs-card.win::after{content:none}
-html body #pn .vs-card.lose .vs-name,html body #pn .vs-card.lose .vs-chips,html body #pn .vs-card.lose .vs-dice,html body #pn .vs-card.lose .vs-sum{
-  opacity:.28;filter:grayscale(1) brightness(.75)}
-
-
-/* ===== Ajustes v10 ===== */
-/* nombre: ancho completo (sin relleno exterior en la tarjeta) y SIEMPRE una línea; si no cabe, «…» */
-html body #pn .vs-card.atk{padding-left:0}
-html body #pn .vs-card.def{padding-right:0}
-html body #pn .reel b,html body #pn .reel.spinning b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  -webkit-line-clamp:unset;line-clamp:unset;-webkit-box-orient:horizontal}
-
-/* rol: menos margen superior (el inferior se mantiene) */
-html body #pn .vs-card{padding-top:calc(var(--u) * .3)}
-
-/* barra «imperis · episodi · batalla»: pequeña, blanca, translúcida, con contorno y neón dorado sutil; centrada en TODO el ancho de la pantalla */
-html body.playing #hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 20px);height:auto;padding:3px 12px;
-  border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#fff;
-  background:rgba(10,15,26,.55);border:1px solid rgba(252,196,25,.5);
-  box-shadow:0 0 10px -3px rgba(252,196,25,.4),inset 0 0 8px -5px rgba(252,196,25,.35);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:0 1px 2px rgba(0,0,0,.8)}
-html body.playing #hd b{color:#fff;font-weight:800}
-html body.playing #hd #h2::before{color:var(--gold);margin-right:6px}
-
-
-/* ===== Ajustes v11 ===== */
-/* botones de repetir: solo icono */
-#redo button{width:44px;height:38px;padding:0;display:grid;place-items:center;font-size:18px;border-radius:12px}
-
-/* rol: pegado arriba (el duelo ya no se centra en vertical; el espacio sobrante queda abajo) y sin altura de línea extra */
-html body.playing #pn .versus{margin-block:0 auto}
-html body #pn .vs-card{padding-top:0}
-html body #pn .vs-role{line-height:1;padding:1px 0}
-
-/* dados un 5 % más pequeños */
-html body #pn .vs-dice{--die:calc(clamp(32px,9.8cqw,46px) * .95 * var(--k-die))}
-
-/* escudos: caja idéntica en todas las tarjetas (+3 %), el dibujo se ajusta dentro sin deformarse */
-html body #pn .vs-card{--emb:calc(min(22cqh,19cqw) * var(--k-emb) * 1.03)}
-html body #pn .vs-emb{flex:none;min-width:var(--emb);max-width:var(--emb);min-height:var(--emb);max-height:var(--emb);object-fit:contain;object-position:center}
 .rk-emb{width:27px;height:27px}
-
-/* resultado centrado entre el dado y el borde exterior (zona segura) */
-html body #pn .vs-card{justify-content:stretch}
-html body #pn .vs-card.atk{grid-template-columns:minmax(0,1fr) auto}
-html body #pn .vs-card.def{grid-template-columns:auto minmax(0,1fr)}
-html body #pn .vs-sum{justify-self:center}
-
-/* clasificación: el número de municipios/comarques va al extremo derecho y la flecha de cambio queda antes; más sitio para el nombre */
 .rk-d{order:1;min-width:34px}
 .rk-n{order:2}
-
-
-/* ===== Ajustes v12 ===== */
-/* clasificación: caja del número mínima y todo el ancho posible para el nombre */
 .rk-row{grid-template-columns:18px 26px minmax(0,1fr) auto auto;gap:4px;padding:0 6px}
 .rk-n{min-width:0;font-size:12px}
 .rk-d{min-width:0;font-size:10px}
 .rk-d i{padding:0 3px}
-
-/* dados: margen interior para que no queden bajo el VS (radio del VS + holgura) */
-html body #pn .vs-card.atk{padding-right:calc(clamp(26px,7.8cqw,34px) * .5 + var(--u) * 1.4)}
-html body #pn .vs-card.def{padding-left:calc(clamp(26px,7.8cqw,34px) * .5 + var(--u) * 1.4)}
-
-/* rol sin iconos: márgenes indicados */
-html body #pn .vs-role{margin-top:-5px;margin-bottom:5px}
-
-/* ===== Ajustes v13 · fondo sin líneas circulares ===== */
-#frame{background:
-    radial-gradient(70% 42% at 92% 52%,rgba(30,150,205,.2) 0%,transparent 72%),
-    radial-gradient(75% 40% at 10% 6%,rgba(218,18,31,.12) 0%,transparent 70%),
-    radial-gradient(130% 95% at 50% 42%,#102447 0%,var(--bg) 76%)}
-
-
-/* ===== Ajustes v14 ===== */
-/* sin «Per sortejar» solo en modo TikTok (se conserva el hueco) */
-body.tiktok .reel.idle b{visibility:hidden}
-/* perdedor: la etiqueta de rol se atenúa como el resto */
-html body #pn .vs-card.lose .vs-role{opacity:.28}
-/* dados: un poco más de margen respecto al centro */
-html body #pn .vs-card.atk{padding-right:calc(clamp(26px,7.8cqw,34px) * .5 + var(--u) * 2.2)}
-html body #pn .vs-card.def{padding-left:calc(clamp(26px,7.8cqw,34px) * .5 + var(--u) * 2.2)}
-
-/* ===== Ajustes v15 · nombre del municipio 1,5 px más pequeño ===== */
-html body #pn .vs-card{--reel-fs:calc(min(5.6cqh,5cqw) * var(--k-name) - 1.5px);--reel-h:calc(var(--reel-fs) * 2.45)}
-
-
-/* ===== Ajustes v17 · diseño del menú (index.html) ===== */
-#menu{background:
-    radial-gradient(90% 50% at 50% 0%,rgba(252,196,25,.10),transparent 70%),
-    radial-gradient(70% 40% at 100% 100%,rgba(218,18,31,.10),transparent 70%),
-    linear-gradient(180deg,#0e1a31 0%,var(--bg) 62%)}
+#frame{background:var(--bg)}
+#menu{background:var(--bg)}
 .menu-in{max-width:440px}
-
-/* título centrado, «CATALUNYA» en dorado y senyera debajo */
 #menu h1{margin:10px 0 0;font-size:28px;line-height:1.05;font-weight:900;letter-spacing:.08em;text-align:center}
-#menu h1 span{display:block;font-size:1.3em;background:linear-gradient(180deg,#ffe27a,#fcc419 55%,#d9971a);
+#menu h1 span{display:block;font-size:1.3em;background:#fcc419;
   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 10px rgba(252,196,25,.25))}
 #menu h1::after{content:"";display:block;width:96px;height:10px;margin:14px auto 0;border-radius:99px;background:var(--sen);box-shadow:0 0 14px rgba(252,196,25,.3)}
 #menu .sub{text-align:center;margin:12px 0 20px;font-size:14px}
-
-/* secciones: tarjetas de cristal con franja de senyera a la izquierda */
 .menu-sec{position:relative;overflow:hidden;margin:14px 0;padding:16px 14px 14px 17px;border-radius:16px;
-  background:linear-gradient(170deg,rgba(28,38,58,.85),rgba(16,23,36,.9));border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  background:#141d2f;border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 28px rgba(0,0,0,.35)}
 .menu-sec::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--sen)}
 .menu-sec h2{color:var(--tx);opacity:.75;margin:0 0 8px}
-
-/* botones: principal dorado con brillo, secundarios con contorno, tamaño táctil cómodo */
 #menu .big{padding:14px 16px;font-size:16px;letter-spacing:.01em;border-radius:14px;box-shadow:0 6px 22px rgba(252,196,25,.28)}
 #menu .row>button{min-height:44px;border-radius:12px}
 #menu button.g{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 #menu button.g:active{background:rgba(255,255,255,.1)}
-
-/* campos con foco dorado */
 #menu input,#menu select{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);transition:border-color .2s,box-shadow .2s}
 #menu input:focus,#menu select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(252,196,25,.18)}
-
-/* «Com es juga» */
 #menu details{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
 #menu summary{list-style:none;font-weight:600;color:var(--tx);opacity:.85}
 #menu summary::-webkit-details-marker{display:none}
 #menu summary::before{content:"▸ ";color:var(--gold)}
 #menu details[open] summary::before{content:"▾ "}
 #menu details p{line-height:1.5}
-
-
-/* ===== Ajustes v18 · TikTok: barra «imperis · episodi · batalla» pegada justo al borde superior de la zona segura =====
-   Sin los +6px de antes ni --safe-t (el notch del dispositivo no forma parte del lienzo que se graba). */
-html body.tiktok.playing #hd{top:calc(var(--tt-top) * 1% + var(--hud-y))}
-
-/* =====================================================================
-   POPUP · CONQUESTA DOBLE  —  ÚNICA definición
-   (antes repartida en style.css · sim-ui.css · public-ui.css)
-   Estructura (main.ts · ensureDoblePopup):
-     #doble-popup > .popup-backdrop + .popup-stage > .popup-card
-   Tarjeta vertical centrada, pegada al borde inferior de su zona (sobre el panel).
-   Entrada escalonada: fondo → tarjeta (rebote) → insignia → moneda → nombre → reglas.
-   Salida: descenso + escala. Resultado: anillo expansivo, pop de la regla y desaturado en CRUZ.
-   Colores: --win / --loss / --ac (dorado). Reducción de movimiento: todo estático al final del fichero.
-   ===================================================================== */
-#doble-popup{--u:1cqw;position:absolute;inset:0;z-index:7;pointer-events:none;
-  transition:opacity var(--t) var(--ease),visibility 0s}
-#doble-popup.hidden{opacity:0;visibility:hidden;transition:opacity .3s var(--ease) .12s,visibility 0s linear .44s}
-
-.popup-backdrop{position:absolute;inset:0;
-  background:linear-gradient(to top,rgba(4,6,12,.92) 0%,rgba(4,6,12,.62) 34%,transparent 62%)}
-.popup-stage{position:absolute;display:flex;align-items:flex-end;justify-content:center;
-  left:calc(var(--tt-left) * 1% + 10px);right:calc(var(--tt-right) * 1% + 10px);
-  top:calc(var(--tt-top) * 1% + var(--safe-t) + 58px);bottom:calc(var(--tt-bottom) * 1% + 10px)}
-body.tiktok .popup-stage{top:calc(var(--tt-top) * 1% + 58px)}
-body.tiktok .popup-stage>*{zoom:var(--tt-scale)}
-body:not(.tiktok) .popup-stage{left:var(--ml);right:var(--mr);bottom:var(--pnb)}
-
-.popup-card{--cs:clamp(64px,19cqw,88px);position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;
-  gap:calc(var(--u) * 2.2);width:min(100%,300px);padding:calc(var(--u) * 3.4) calc(var(--u) * 4) calc(var(--u) * 3.6);overflow:hidden;
-  border-radius:var(--rd);border:var(--bw) solid color-mix(in srgb,var(--ac) 55%,transparent);
-  background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--ac) 26%,transparent),transparent 70%),
-    linear-gradient(170deg,rgba(28,36,56,.94),rgba(10,14,24,.96));
-  box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 44px -12px var(--ac);
-  transition:box-shadow .4s,border-color .4s,filter .7s var(--ease)}
-.res-cara .popup-card{border-color:var(--win);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 52px -6px var(--win)}
-.res-cruz .popup-card{border-color:var(--loss);box-shadow:0 22px 50px rgba(0,0,0,.6),0 0 44px -10px var(--loss);filter:saturate(.35) brightness(.88)}
-
+html body #pn #doble-popup{position:relative;inset:auto;flex:1 1 auto;width:100%;min-height:0;
+  display:flex;align-items:stretch;justify-content:center;z-index:1;pointer-events:none;opacity:1;transition:none}
+html body #pn #doble-popup.hidden{display:none}
+html body #pn #doble-popup .popup-card{--cs:min(44cqh,49cqw);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  width:100%;height:auto;max-width:none;padding:calc(var(--cs) * .1) 1cqw 2cqh;gap:0;
+  background:transparent;
+  border:0;border-radius:0;box-shadow:none;overflow:visible;text-align:center;
+  transition:filter .35s ease,opacity .35s ease}
+html body #pn #doble-popup.dc-enter .popup-card{animation:dp-enter .26s cubic-bezier(.22,.9,.32,1) both}
+@keyframes dp-enter{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+html body #pn #doble-popup.res-cara .popup-card{background:transparent}
+html body #pn #doble-popup.res-cruz .popup-card{background:transparent;filter:saturate(.4) brightness(.9)}
+html body #pn #doble-popup .dc-badge{margin-top:1cqh;font-size:clamp(10px,3cqw,13px);padding:3px 14px}
+html body #pn #doble-popup .dc-coin{width:auto;display:flex;justify-content:center}
+html body #pn #doble-popup .coin-wrapper{width:var(--cs);height:var(--cs);margin:calc(var(--cs) * .15) 0 calc(var(--cs) * .05)}
+html body #pn #doble-popup .coin-face img{width:58%;height:58%}
+html body #pn #doble-popup .coin-face span{font-size:clamp(11px,3.4cqw,16px);margin-top:2px}
+html body #pn #doble-popup .coin-back i{font-size:calc(var(--cs) * .4)}
+html body #pn #doble-popup .dc-target{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqh;
+  width:100%;min-height:0;height:auto;white-space:normal;overflow:visible;
+  font-size:clamp(12px,3.6cqw,16px);color:var(--mu)}
+html body #pn #doble-popup .dc-target:empty{min-height:calc(var(--cs) * .9)}
+html body #pn #doble-popup .dc-fixed{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4em .6em;line-height:1.2}
+html body #pn #doble-popup .dc-emb{width:1.9em;height:1.9em;margin:0}
+html body #pn #doble-popup .dc-who-n{color:var(--tx);font-weight:800;font-size:1.15em}
+html body #pn #doble-popup .dc-verb{color:var(--mu);font-weight:500}
+html body #pn #doble-popup .dc-slot{display:block;width:100%;min-height:0;padding:.35em .9em;
+  font-size:clamp(14px,4.5cqw,20px);font-weight:900;line-height:1.15;color:var(--gold);
+  border-radius:var(--rd);background:rgba(252,196,25,.1);box-shadow:inset 0 0 0 1px rgba(252,196,25,.4);
+  overflow:visible;white-space:normal}
+html body #pn #doble-popup .dc-slot:empty{visibility:hidden}
+html body #pn #doble-popup .dc-slot b{color:inherit;font-weight:inherit}
+html body #pn #doble-popup .dc-slot-lock{color:#fff;background:rgba(53,208,127,.18);box-shadow:inset 0 0 0 1.5px var(--win)}
 .dc-badge{align-self:center;display:inline-block;padding:3px 12px;border-radius:99px;white-space:nowrap;text-transform:uppercase;
   font-size:clamp(10px,3cqw,13px);font-weight:900;letter-spacing:.12em;color:#10131c;
-  background:linear-gradient(180deg,#ffd84a,var(--ac));box-shadow:0 0 18px -2px var(--ac)}
-
-/* moneda: salto corto con sombra, giro 3D de 1,4 s con un pequeño rebote al caer, anillo de resultado */
+  background:var(--ac);box-shadow:0 0 18px -2px var(--ac)}
 .dc-coin{width:auto}
 .coin-wrapper{position:relative;width:var(--cs);height:var(--cs);margin:calc(var(--cs) * .3) 0 calc(var(--cs) * .12)}
 .coin-toss{position:relative;width:var(--cs);height:var(--cs);perspective:640px;transform-style:preserve-3d}
@@ -415,151 +127,21 @@ body:not(.tiktok) .popup-stage{left:var(--ml);right:var(--mr);bottom:var(--pnb)}
   box-shadow:inset 0 0 0 3px rgba(255,255,255,.4),inset 0 0 0 6px rgba(0,0,0,.18),inset 0 -8px 16px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.45)}
 .coin-face span{font-size:clamp(10px,3.2cqw,14px);letter-spacing:.18em}
 .coin-face img{width:42%;height:42%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
-.coin-front{transform:rotateY(0deg);background:radial-gradient(circle at 32% 26%,#fff3bf 0,#fcc419 32%,#d9971a 68%,#8f5d08 100%)}
-.coin-back{transform:rotateY(180deg);color:#25324a;background:radial-gradient(circle at 32% 26%,#fff 0,#dbe4f2 32%,#95a8c6 68%,#566884 100%)}
+.coin-front{transform:rotateY(0deg);background:#fcc419}
+.coin-back{transform:rotateY(180deg);color:#25324a;background:#dbe4f2}
 .coin-back i{font-style:normal;font-size:clamp(26px,9cqw,42px);line-height:1}
 .coin-flip-cara{transform:rotateY(1800deg)}
 .coin-flip-cruz{transform:rotateY(1980deg)}
 .coin-shadow{position:absolute;left:50%;bottom:calc(var(--cs) * -.14);width:calc(var(--cs) * .78);height:calc(var(--cs) * .16);
-  margin-left:calc(var(--cs) * -.39);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)}
+  margin-left:calc(var(--cs) * -.39);border-radius:50%;background:rgba(0,0,0,.35)}
 .tossing .coin-toss{animation:dp-toss 1.4s cubic-bezier(.3,.6,.4,1) both}
 .tossing .coin-shadow{animation:dp-shadow 1.4s cubic-bezier(.3,.6,.4,1) both}
-.coin-ring{position:absolute;left:50%;top:50%;width:var(--cs);height:var(--cs);margin:calc(var(--cs) * -.5) 0 0 calc(var(--cs) * -.5);
-  border-radius:50%;border:3px solid currentColor;opacity:0;pointer-events:none}
-.res-cara .coin-ring{color:var(--win);animation:dp-ring .85s ease-out both}
-.res-cruz .coin-ring{color:var(--loss);animation:dp-ring .85s ease-out both}
-.res-cara .coin-ring.r2,.res-cruz .coin-ring.r2{animation-delay:.16s}
-
-/* quién lanza */
-.dc-who{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;width:100%;min-width:0}
 .dc-emb{flex:none;width:clamp(26px,8cqw,38px);height:clamp(26px,8cqw,38px);object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
-.dc-who b{min-width:0;font-size:clamp(15px,4.8cqw,21px);font-weight:800;line-height:1.15;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;
-  -webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:break-word}
-
-/* resultado y regla elegida */
-.coin-resultado{height:1.15em;font-weight:900;font-size:clamp(17px,5.6cqw,24px);letter-spacing:.06em;line-height:1.15}
-.coin-resultado:not(:empty){animation:dp-res .45s cubic-bezier(.2,.9,.3,1)}
-.res-cara .coin-resultado{color:var(--win);text-shadow:0 0 20px rgba(53,208,127,.75)}
-.res-cruz .coin-resultado{color:var(--loss);text-shadow:0 0 20px rgba(232,50,60,.7)}
-.dc-rules{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px;font-size:clamp(9.5px,2.8cqw,12px);color:var(--mu)}
-.dc-rules span{padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.08);white-space:nowrap;transition:background .3s,opacity .3s,color .3s}
-.dc-rules b{margin-right:.4em;font-weight:900;letter-spacing:.06em}
-.dc-rules .r-ok b{color:var(--win)}.dc-rules .r-ko b{color:var(--loss)}
-.res-cara .dc-rules .r-ok{background:var(--win);color:#06210f;animation:dp-pop .5s cubic-bezier(.2,.9,.3,1.5) both}
-.res-cara .dc-rules .r-ok b{color:#06210f}
-.res-cruz .dc-rules .r-ko{background:var(--loss);color:#fff;animation:dp-pop .5s cubic-bezier(.2,.9,.3,1.5) both}
-.res-cruz .dc-rules .r-ko b{color:#fff}
-.res-cara .dc-rules .r-ko,.res-cruz .dc-rules .r-ok{opacity:.3}
-
-/* imperio vecino: MISMO sorteo que el principal (escudo + nombre con «tick» y «lock» de sim-ui.css) */
 .dc-target{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-width:0;min-height:2.3em;
   font-size:clamp(11px,3.3cqw,14px);color:var(--mu);line-height:1.25}
-.dc-temb{flex:none;width:clamp(22px,6.6cqw,30px);height:clamp(22px,6.6cqw,30px);object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
-.dc-temb.off{display:none}
-.dc-tname{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-align:left}
-.dc-tname b{color:#fff;font-weight:800}
-.dc-tname.tick{animation:tick .16s ease-out}
-.dc-target.spinning .dc-tname{color:var(--tx);opacity:.85;font-weight:600}
-.dc-target.locked .dc-tname{color:var(--tx);animation:lock .5s var(--ease) both}
-
-/* entrada escalonada / salida */
-#doble-popup:not(.hidden) .popup-backdrop{animation:dp-fade .3s ease-out both}
-#doble-popup:not(.hidden) .popup-card{animation:dp-card-in .5s cubic-bezier(.2,.9,.3,1) both}
-#doble-popup:not(.hidden) .dc-badge{animation:dp-drop .4s .14s cubic-bezier(.2,.9,.3,1.3) both}
-#doble-popup:not(.hidden) .coin-wrapper{animation:dp-coin-in .5s .24s cubic-bezier(.2,.9,.3,1.3) both}
-#doble-popup:not(.hidden) .dc-who{animation:dp-rise .38s .36s ease-out both}
-#doble-popup:not(.hidden) .dc-rules{animation:dp-rise .38s .44s ease-out both}
-#doble-popup.hidden .popup-backdrop{animation:dp-fade .3s ease-in reverse both}
-#doble-popup.hidden .popup-card{animation:dp-out .3s cubic-bezier(.4,0,1,1) both}
-
 @keyframes dp-fade{from{opacity:0}to{opacity:1}}
-@keyframes dp-card-in{0%{opacity:0;transform:translateY(26px) scale(.9)}60%{opacity:1;transform:translateY(-4px) scale(1.02)}100%{opacity:1;transform:none}}
-@keyframes dp-out{to{opacity:0;transform:translateY(16px) scale(.94)}}
-@keyframes dp-drop{0%{opacity:0;transform:translateY(-8px) scale(.8)}100%{opacity:1;transform:none}}
-@keyframes dp-coin-in{0%{opacity:0;transform:scale(.4) rotate(-24deg)}100%{opacity:1;transform:none}}
-@keyframes dp-rise{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
-@keyframes dp-res{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:none}}
-@keyframes dp-pop{0%{transform:scale(.8)}60%{transform:scale(1.14)}100%{transform:scale(1)}}
-@keyframes dp-ring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(2.5);opacity:0}}
 @keyframes dp-toss{0%{transform:translateY(0) scale(1)}40%{transform:translateY(calc(var(--cs) * -.34)) scale(1.14)}72%{transform:translateY(0) scale(1)}84%{transform:translateY(calc(var(--cs) * -.07)) scale(1.02)}100%{transform:translateY(0) scale(1)}}
 @keyframes dp-shadow{0%,100%{transform:scale(1);opacity:1}40%{transform:scale(.6);opacity:.4}84%{transform:scale(.92);opacity:.85}}
-
-/* accesibilidad: sin movimiento el popup sale/entra al instante y la moneda queda en su cara final */
 @media (prefers-reduced-motion:reduce){
-  #doble-popup,#doble-popup *{animation:none!important;transition:none!important}
-}
-
-
-/* =====================================================================
-   HUD v2 · «imperis · episodi · batalla» en chips
-   (sustituye a los retoques sucesivos anteriores; va el último y gana por orden)
-   Tamaño legible (≥ 10,5 px, escala con el lienzo), fondo semitransparente, cifras tabulares,
-   destello + conteo cuando baja el nº de imperios y tres puntos de progreso hasta la clasificación.
-   Marcado: main.ts · hudMarkup()
-   ===================================================================== */
-html body.playing #hd{left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 20px);height:auto;padding:3px;gap:4px;
-  display:flex;align-items:center;justify-content:center;border-radius:99px;opacity:1;
-  font-size:clamp(9px,2.4cqw,12px);font-weight:2600;letter-spacing:.02em;line-height:1.2;color:#ffffffcc;font-variant-numeric:tabular-nums;
-  background:rgba(10,15,26,.48);border:1px solid rgba(255,255,255,.16);text-shadow:none;
-  box-shadow:0 4px 16px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-html body.playing #hd>span{display:inline-flex;align-items:center;gap:.4em;padding:.26em .75em;border-radius:99px;
-  background:rgba(255,255,255,.07);white-space:nowrap}
-html body.playing #hd b{color:#ffffffd2;font-weight:800}
-html body.playing #hd #h2::before{content:none}
-html body.playing #hd .ic{font-style:normal;font-size:.95em}
-html body.playing #hd .n{display:inline-block;min-width:3ch;text-align:center}
-html body.playing #hd .u{color:rgba(255,255,255,.72);font-weight:500}
-html body.playing #hd .sep{width:1px;height:.9em;background:rgba(255,255,255,.25)}
-html body.playing #hd .pips{display:inline-flex;gap:.3em;margin-left:.15em}
-html body.playing #hd .pips i{width:.5em;height:.5em;border-radius:50%;background:rgba(255,255,255,.22);transition:background .3s,transform .3s}
-html body.playing #hd .pips i.on{background:var(--gold)}
-html body.playing #hd .pips i.cur{background:#fff;animation:hud-pip 1.1s ease-in-out infinite alternate}
-html body.playing #hd #h1.drop{animation:hud-flash .8s ease-out}
-html body.playing #hd #h1.drop .n{animation:hud-bump .6s cubic-bezier(.2,.9,.3,1.3)}
-@keyframes hud-flash{0%{background:rgba(252,196,25,.55);box-shadow:0 0 14px rgba(252,196,25,.7)}100%{background:rgba(255,255,255,.07);box-shadow:none}}
-@keyframes hud-bump{0%{transform:scale(1.35);color:var(--gold)}100%{transform:none}}
-@keyframes hud-pip{from{transform:scale(.8);opacity:.7}to{transform:scale(1.15);opacity:1}}
-@media (prefers-reduced-motion:reduce){html body.playing #hd #h1.drop,html body.playing #hd #h1.drop .n,html body.playing #hd .pips i.cur{animation:none}}
-
-
-/* =====================================================================
-   PANEL v2 · tarjetas de batalla (municipio · datos · dados · resultado)
-   - datos en dos «pastillas» (habitantes · municipios)
-   - cada ronda resalta el dado que gana (verde) y apaga el que pierde
-   - el escudo da un pequeño pop al cambiar en el sorteo y otro al fijarse
-   - ganador: pop de la tarjeta y del escudo; perdedor: se apaga con transición
-   Marcado: main.ts · vsCards()   ·   conteo del resultado: main.ts · tickSums()
-   ===================================================================== */
-html body #pn .vs-chips{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:.4em;height:auto;overflow:visible;
-  min-height:calc(var(--chip-fs) * 2);white-space:nowrap;text-overflow:clip}
-html body #pn .vs-c{display:inline-flex;align-items:center;gap:.32em;padding:.12em .55em;border-radius:99px;font-size:.94em;line-height:1.3;
-  color:var(--mu);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-html body #pn .vs-c b{color:var(--tx);font-weight:800;font-variant-numeric:tabular-nums}
-html body #pn .vs-c i{font-style:normal;font-size:.95em}
-
-html body #pn .die.hi img{animation:die-hi .5s .52s cubic-bezier(.2,.9,.3,1.4) both}
-html body #pn .die.lo img{animation:die-lo .45s .52s ease-out both}
-html body #pn .die.settled.hi img{animation:none;filter:drop-shadow(0 0 .32em rgba(53,208,127,.85));transform:scale(1.07)}
-html body #pn .die.settled.lo img{animation:none;opacity:.5;filter:grayscale(.7)}
-@keyframes die-hi{from{filter:none;transform:none}to{filter:drop-shadow(0 0 .32em rgba(53,208,127,.85));transform:scale(1.07)}}
-@keyframes die-lo{from{opacity:1;filter:none}to{opacity:.5;filter:grayscale(.7)}}
-
-html body #pn .vs-emb.swap{animation:emb-swap .2s ease-out}
-html body #pn .vs-emb.lock{animation:emb-lock .5s cubic-bezier(.2,.9,.3,1.4)}
-@keyframes emb-swap{from{transform:scale(.86);opacity:.4}to{transform:none;opacity:1}}
-@keyframes emb-lock{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:none}}
-
-html body #pn .vs-card.win{animation:vs-win .6s cubic-bezier(.2,.9,.3,1.3) both}
-html body #pn .vs-card.win .vs-emb{animation:emb-win .8s cubic-bezier(.2,.9,.3,1.4) both}
-html body #pn .vs-card.lose{animation:vs-lose .5s ease-out both}
-@keyframes vs-win{0%{transform:scale(.97)}55%{transform:scale(1.04)}100%{transform:none}}
-@keyframes emb-win{0%{transform:scale(1)}50%{transform:scale(1.14)}100%{transform:scale(1)}}
-@keyframes vs-lose{from{opacity:1;filter:none}to{opacity:.55;filter:grayscale(.6)}}
-
-/* accesibilidad: sin animaciones; el resalte de los dados se queda fijo */
-@media (prefers-reduced-motion:reduce){
-  html body #pn .vs-emb.swap,html body #pn .vs-emb.lock,html body #pn .vs-card.win,html body #pn .vs-card.win .vs-emb,html body #pn .vs-card.lose{animation:none}
-  html body #pn .die.hi img{animation:none;filter:drop-shadow(0 0 .32em rgba(53,208,127,.85));transform:scale(1.07)}
-  html body #pn .die.lo img{animation:none;opacity:.5;filter:grayscale(.7)}
+#doble-popup,#doble-popup *{animation:none!important;transition:none!important}
 }

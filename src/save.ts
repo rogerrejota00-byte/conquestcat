@@ -16,6 +16,8 @@ export interface SaveSnapshot {
   E: SavedEmpire[];
   lives?: number;
   playerId?: number | null;
+  doblePos?: number;
+  stats?: { massacres: number; doubles: number };
 }
 
 export interface SavedState extends SaveSnapshot {
@@ -39,6 +41,12 @@ export function makeSave(snapshot: SaveSnapshot, kind: SaveKind): SavedState {
     ow: snapshot.ow,
     E: snapshot.E,
   };
+  if (kind === "sim" && typeof snapshot.doblePos === "number" && Number.isInteger(snapshot.doblePos) && snapshot.doblePos >= 0 && snapshot.doblePos < 3) {
+    base.doblePos = snapshot.doblePos;
+  }
+  if (kind === "sim" && snapshot.stats && typeof snapshot.stats.massacres === "number" && typeof snapshot.stats.doubles === "number") {
+    base.stats = { massacres: snapshot.stats.massacres, doubles: snapshot.stats.doubles };
+  }
   return kind === "libre"
     ? { ...base, lives: snapshot.lives, playerId: snapshot.playerId }
     : base;

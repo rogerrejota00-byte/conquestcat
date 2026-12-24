@@ -4,8 +4,8 @@
 // y se ajustan solos a la velocidad de la simulación.
 //
 //   sfx.slot(kind,last)  ruleta del nombre (tic grave en cada paso; «fijado» distinto atacante/defensor)
-//   sfx.dieTick(n)       dados: golpecito en cada cara que aparece al girar
-//   sfx.dieLock(atk)     dados: sonido de fijación al quedarse en su valor
+//   sfx.diceRoll(ms)     dados: UNA secuencia de clacs secos e irregulares por tirada (sin tono, volumen decreciente)
+//   sfx.dieLock(atk)     dados: impacto seco al quedarse un dado en su valor
 //   sfx.winner()         resultado de la batalla
 //   sfx.fusion(ms)       fusión = CARGA estilo arcade, sutil (escalera de notas que sube + bip de listo)
 //   sfx.coin() / coinResult(cara)   moneda de la conquista doble
@@ -19,14 +19,61 @@
 
 type Ctx = AudioContext;
 const KEY = "cc_snd";
-const TONE_HZ = 2200;     // corte de agudos del conjunto (más bajo = más grave/apagado)
+const TONE_HZ = 2200;     // corte de agudos del conjunto
 const VOLUME = 0.6;       // volumen general
+
+// Ajustes regulables: SOLO ruleta y dados, cada uno por separado.
+export type Channel = "slot" | "lock" | "dice";
+export interface ChannelCfg { volume: number; pitch: number; bass: number; treble: number }
+const FLAT: ChannelCfg = { volume: 1, pitch: 1, bass: 0, treble: 0 };
+export const CHANNEL_DEFAULTS: Record<Channel, ChannelCfg> = {
+  slot: { volume: 1, pitch: 1.5, bass: 1, treble: -10 },
+  lock: { volume: 1, pitch: 0.75, bass: 8, treble: -15 },
+  dice: FLAT,
+};
+const CFG_KEY = "cc_snd_channels_v3";   // clave nueva: así entran los valores por defecto actuales
+export const soundCfg: Record<Channel, ChannelCfg> = { slot: { ...CHANNEL_DEFAULTS.slot }, lock: { ...CHANNEL_DEFAULTS.lock }, dice: { ...CHANNEL_DEFAULTS.dice } };
+try {
+  const saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+  Object.assign(soundCfg.slot, saved.slot); Object.assign(soundCfg.dice, saved.dice); Object.assign(soundCfg.lock, saved.lock);
+} catch { /* valores por defecto */ }
 
 let ac: Ctx | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let wetBus: GainNode | null = null;
 let brightBus: GainNode | null = null;
+interface Strip { input: GainNode; low: BiquadFilterNode; high: BiquadFilterNode }
+const strips: Partial<Record<Channel, Strip[]>> = {};   // [normal, brillante]
+let chan: Channel | null = null;                          // canal del sonido que se está generando
+
+function applyCfg(k: Channel) {
+  const c = soundCfg[k];
+  strips[k]?.forEach(s => { s.input.gain.value = c.volume; s.low.gain.value = c.bass; s.high.gain.value = c.treble; });
+}
+export function setSound(k: Channel, p: Partial<ChannelCfg>) {
+  Object.assign(soundCfg[k], p);
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(soundCfg)); } catch { /* */ }
+  applyCfg(k);
+}
+export function resetSound(k: Channel) { setSound(k, CHANNEL_DEFAULTS[k]); }
+
+function makeStrip(c: Ctx, out: AudioNode): Strip {
+  const input = c.createGain();
+  const low = c.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 300;
+  const high = c.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 1200;
+  input.connect(low); low.connect(high); high.connect(out);
+  return { input, low, high };
+}
+/** Salida según el canal activo (ruleta, dados o resto). */
+function outFor(bright?: boolean): AudioNode {
+  const s = chan && strips[chan];
+  if (s) return s[bright ? 1 : 0].input;
+  return bright && brightBus ? brightBus : master!;
+}
+const pitchNow = () => chan ? soundCfg[chan].pitch : 1;
+const wetNow = () => chan ? soundCfg[chan].volume : 1;
+
    // salida directa (sin el paso-bajo general): chasquidos de dados y madera
 let muted = false;
 try { muted = localStorage.getItem(KEY) === "0"; } catch { /* sin almacenamiento */ }
@@ -59,6 +106,10 @@ function ctx(): Ctx | null {
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const k of ["slot", "lock", "dice"] as Channel[]) {
+      strips[k] = [makeStrip(ac, master), makeStrip(ac, brightBus)];
+      applyCfg(k);
+    }
   }
   if (ac.state === "suspended") ac.resume().catch(() => {});
   return ac;
@@ -75,8 +126,8 @@ function tone(f: number, dur: number, o: { type?: OscillatorType; vol?: number; 
   const t = c.currentTime + (o.at ?? 0), a = o.a ?? 0.008, v = o.vol ?? 0.3;
   const osc = c.createOscillator(), g = c.createGain();
   osc.type = o.type ?? "sine";
-  osc.frequency.setValueAtTime(f, t);
-  if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + dur);
+  osc.frequency.setValueAtTime(f * pitchNow(), t);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to * pitchNow()), t + dur);
   g.gain.setValueAtTime(0.0001, t);
   if (o.swell) {                       // sube hasta el final y corta (progreso)
     g.gain.exponentialRampToValueAtTime(v, t + dur * 0.92);
@@ -85,8 +136,8 @@ function tone(f: number, dur: number, o: { type?: OscillatorType; vol?: number; 
     g.gain.linearRampToValueAtTime(v, t + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   }
-  osc.connect(g); g.connect(o.bright && brightBus ? brightBus : master);
-  if (o.wet && wetBus) { const w = c.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(wetBus); }
+  osc.connect(g); g.connect(outFor(o.bright));
+  if (o.wet && wetBus) { const w = c.createGain(); w.gain.value = o.wet * wetNow(); g.connect(w); w.connect(wetBus); }
   osc.start(t); osc.stop(t + dur + 0.05);
 }
 
@@ -96,8 +147,8 @@ function noise(dur: number, o: { vol?: number; at?: number; freq?: number; to?: 
   const t = c.currentTime + (o.at ?? 0), v = o.vol ?? 0.2;
   const src = c.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
   const f = c.createBiquadFilter(); f.type = o.type ?? "bandpass"; f.Q.value = o.q ?? 1.2;
-  f.frequency.setValueAtTime(o.freq ?? 1200, t);
-  if (o.to) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.to), t + dur);
+  f.frequency.setValueAtTime((o.freq ?? 1200) * pitchNow(), t);
+  if (o.to) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.to * pitchNow()), t + dur);
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
   if (o.swell) {
@@ -111,9 +162,9 @@ function noise(dur: number, o: { vol?: number; at?: number; freq?: number; to?: 
   if (o.pan && c.createStereoPanner) {   // barrido estéreo (p. ej. de los lados al centro)
     const p = c.createStereoPanner();
     p.pan.setValueAtTime(o.pan[0], t); p.pan.linearRampToValueAtTime(o.pan[1], t + dur);
-    g.connect(p); p.connect(o.bright && brightBus ? brightBus : master);
-  } else g.connect(o.bright && brightBus ? brightBus : master);
-  if (o.wet && wetBus) { const w = c.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(wetBus); }
+    g.connect(p); p.connect(outFor(o.bright));
+  } else g.connect(outFor(o.bright));
+  if (o.wet && wetBus) { const w = c.createGain(); w.gain.value = o.wet * wetNow(); g.connect(w); w.connect(wetBus); }
   src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
 }
 
@@ -142,29 +193,49 @@ function charge(f0: number, f1: number, dur: number, vol: number, r0: number, r1
 // --- notas (Hz), una a dos octavas más graves que la v1 ---
 const N = { C2: 65.41, G2: 98, C3: 130.81, E3: 164.81, G3: 196, A3: 220, C4: 261.63, D4: 293.66, E4: 329.63, G4: 392, A4: 440, C5: 523.25, E5: 659.25 };
 
-let tickN = 0, lastTick = 0, lastDieTick = 0;
-let diceBuf: AudioBuffer | null = null, diceLoading = false;
-function playDiceSample() {
-  if (muted || turbo()) return;
-  const c = ctx();
-  if (!diceBuf) {
-    if (!diceLoading) {
-      diceLoading = true;
-      fetch("sfx/dados.mp3").then(r => r.arrayBuffer()).then(b => c ? c.decodeAudioData(b) : null)
-        .then(buf => { if (buf) diceBuf = buf; }).catch(() => {});
-    }
-    return;
-  }
-  if (!c) return;
-  const s = c.createBufferSource();
-  s.buffer = diceBuf;
-  const g = c.createGain();
-  g.gain.value = 0.65;
-  s.connect(g).connect(c.destination);
-  s.start();
+let tickN = 0, lastTick = 0, lastLockAt = 0;
+const lastDieTickBySide: { atk: number; def: number; any: number } = { atk: 0, def: 0, any: 0 };
+
+/**
+ * Síntesis modal de un impacto de dado rígido (resina/baquelita sobre superficie firme):
+ * combina parciales inarmónicos ultracortos (el "material" del dado) + golpe medio-bajo
+ * de mesa + transitorio breve de arista.
+ */
+function dieMaterialHit(vol: number, pitch: number, pan: number, at = 0, e = 1) {
+  chan = "dice";
+  // dado sobre fieltro y madera: «toc» redondo, sin chasquidos agudos
+  const f = (330 + Math.random() * 40) * pitch;
+  tone(f, 0.045 + 0.015 * e, { type: "sine", vol: 0.2 * vol, at, to: f * 0.72, a: 0.003 });
+  tone(f * 1.5, 0.022, { type: "triangle", vol: 0.045 * vol, at, to: f * 1.2, a: 0.002 });
+  tone(f * 0.5, 0.06 + 0.02 * e, { type: "sine", vol: 0.13 * vol, at, to: f * 0.36, a: 0.004 });
+  noise(0.016, { vol: 0.09 * vol, at, freq: (620 + Math.random() * 150) * pitch, q: 0.9, pan: [pan, pan] });
+  chan = null;
 }
+
 const fast = () => speedFn() >= 10;     // x10 o más: solo los sonidos importantes
 const turbo = () => speedFn() >= 30;    // x30 / x100: casi todo en silencio
+
+function playSlot(kind: "atk" | "def", last: boolean, progress?: number) {
+    if (turbo() && !last) return;
+    if (!last) {
+      const now = performance.now();
+      if (now - lastTick < (fast() ? 45 : 22)) return;
+      lastTick = now;
+      const p = progress !== undefined ? Math.max(0, Math.min(1, progress)) : Math.min(tickN, 16) / 16;
+      // clic de rueda: arista muy breve + «pop» afinado que sube de tono según se acerca el resultado
+      const f = (400 + p * p * 180);
+      noise(0.004, { vol: 0.09, freq: 2100, q: 2.5, bright: true });
+      tone(f, 0.026, { type: "triangle", vol: 0.26 + p * 0.08, a: 0.001, to: f * 0.7 });
+      return;
+    }
+    tickN = 0;
+    // confirmación en sintonía con los tics (tono 1.5): el mismo «pop» y una quinta por encima, cálida
+    noise(0.004, { vol: 0.05, freq: 1600, q: 2.2 });
+    tone(580, 0.07, { type: "triangle", vol: 0.34, a: 0.001, to: 430 });          // continúa el último tic
+    tone(870, 0.3, { type: "sine", vol: 0.3, at: 0.05, a: 0.004 });               // nota de «hecho»
+    tone(435, 0.26, { type: "sine", vol: 0.24, at: 0.05, a: 0.005 });
+    tone(145, 0.18, { type: "sine", vol: 0.32, a: 0.003, to: 95 });               // cuerpo
+}
 
 export const sfx = {
   /** main.ts fija aquí cómo leer la velocidad actual. */
@@ -179,54 +250,92 @@ export const sfx = {
     return muted;
   },
 
-  /** Ruleta del nombre: un «tic» grave por paso; al fijarse, un golpe distinto para atacante y defensor. */
-  slot(kind: "atk" | "def", last: boolean) {
-    if (turbo() && !last) return;
-    if (!last) {
-      const now = performance.now();
-      if (now - lastTick < (fast() ? 45 : 22)) return;
-      lastTick = now;
-      const f = 190 + Math.min(tickN++, 16) * 9 + Math.random() * 25;
-      tone(f, 0.07, { type: "triangle", vol: 0.2 });
-      noise(0.025, { vol: 0.06, freq: 900, type: "lowpass" });
-      return;
-    }
+  /** Reinicia el contador de tono de la ruleta al empezar un sorteo nuevo o cancelarse uno previo. */
+  slotReset() {
     tickN = 0;
-    if (kind === "atk") {           // atacante: golpe medio + campana cálida ascendente
-      tone(100, 0.22, { type: "sine", vol: 0.42, to: 55 });
-      tone(N.A3, 0.3, { type: "triangle", vol: 0.28, at: 0.02 });
-      tone(N.E4, 0.42, { type: "sine", vol: 0.2, at: 0.08 });
-    } else {                        // defensor: golpe muy grave + campana oscura
-      tone(70, 0.34, { type: "sine", vol: 0.55, to: 36 });
-      tone(N.D4 / 2, 0.4, { type: "triangle", vol: 0.28, at: 0.02 });
-      tone(N.A3 / 2, 0.55, { type: "sine", vol: 0.22, at: 0.08 });
-    }
+    lastTick = 0;
+  },
+
+  /** Ruleta de feria: «clac» de madera en cada paso y, al fijarse, golpe lleno con acorde mayor cálido. */
+  slot(kind: "atk" | "def", last: boolean, progress?: number) {
+    chan = last ? "lock" : "slot";
+    playSlot(kind, last, progress);
+    chan = null;
   },
 
   /**
-   * Dados: un GOLPECITO seco cada vez que aparece una cara nueva mientras gira (como los «tic» de la ruleta del nombre)
-   * y un sonido de FIJACIÓN cuando se queda en su valor final.
-   * `n` = nº de cara dentro de la tirada (el tono sube un poco: «se va asentando»).
-   */	
-  dieTick(n: number) {
-    if (turbo()) return;
-    const now = performance.now();
-    if (now - lastDieTick < 25) return;             // los dos dados giran a la vez: un solo golpecito
-    lastDieTick = now;
-    const f = (300 + Math.min(n, 8) * 16) * (0.95 + Math.random() * 0.1);
-    tone(f, 0.05, { type: "sine", vol: 0.24, to: f * 0.7 });                              // cuerpo del golpecito
-    noise(0.014, { vol: 0.11, freq: 1500 + Math.random() * 400, q: 2, bright: true });    // «tic» seco
+   * Tirada de dados: secuencia progresiva y orgánica con timbre modal de dado real.
+   * Se mantiene para llamadas puntuales; en animación real cada rebote llama a `dieTick()`.
+   */
+  diceRoll(ms: number) {
+    if (turbo() || muted) return;
+    const n = ms >= 900 ? 8 : ms >= 400 ? 5 : 2;
+    const gaps: number[] = [];
+    let g = 1;
+    for (let k = 1; k < n; k++) { gaps.push(g * (0.76 + Math.random() * 0.48)); g *= 1.3; }
+    const sum = gaps.reduce((u, v) => u + v, 0) || 1;
+    const span = (ms * 0.85) / 1000;
+    let acc = 0;
+    for (let k = 0; k < n; k++) {
+      if (k > 0) acc += gaps[k - 1];
+      const at = (acc / sum) * span;
+      const e = Math.pow(0.84, k);
+      const p = (Math.random() * 2 - 1) * 0.22;
+      dieMaterialHit(0.9 * e, 0.94 + Math.random() * 0.14, p, at, e);
+    }
   },
-  /** Fijación del dado: golpe firme y breve «toc-clic». `atk` = dado del atacante (más agudo) o del defensor (más grave). */
-  dieLock(atk: boolean) {
-    if (turbo()) return;
-    const p = atk ? 1 : 0.8;
-    tone(210 * p, 0.13, { type: "sine", vol: 0.55, to: 150 * p, bright: true });          // toc de madera
-    tone(430 * p, 0.07, { type: "sine", vol: 0.28, to: 380 * p, bright: true });
-    tone(110 * p, 0.17, { type: "sine", vol: 0.5, to: 60 });                              // golpe grave
-    noise(0.02, { vol: 0.22, freq: 1700 * p, q: 2.4, bright: true });                    // clic de ataque
-    tone(560 * p, 0.05, { type: "triangle", vol: 0.07, at: 0.04 });                       // «clic» de confirmación
-    tone(840 * p, 0.08, { type: "triangle", vol: 0.09, at: 0.08 });
+  /**
+   * Rebote progresivo con material real (resina/baquelita sobre superficie firme),
+   * disparado en el mismo frame del impacto visual.
+   */
+  dieTick(_n: number, atk?: boolean, energy = 1) {
+    if (turbo() || muted) return;
+    const side = atk === undefined ? "any" : atk ? "atk" : "def";
+    const now = performance.now();
+    if (now - lastDieTickBySide[side] < 24) return;
+    lastDieTickBySide[side] = now;
+
+    const e = Math.max(0.18, Math.min(1, energy));
+    const pitch = atk === undefined ? 1 : atk ? 1.05 : 0.91;
+    const basePan = atk === undefined ? 0 : atk ? -0.22 : 0.22;
+    const pan = basePan + (Math.random() * 2 - 1) * 0.05;
+    const jitter = 0.88 + Math.random() * 0.24;
+
+    dieMaterialHit(e * jitter, pitch, pan, 0, e);
+  },
+  /** Aviso seco y discreto previo al reroll (toque de dado recogido). */
+  dieRerollCue() {
+    if (turbo() || muted) return;
+    dieMaterialHit(0.85, 0.95, 0, 0, 0.7);
+    dieMaterialHit(0.6, 1.04, 0, 0.085, 0.45);
+  },
+  /**
+   * Asentamiento progresivo del dado:
+   * - Si `isFinal === false`: termina suavemente como el último toque de su propia tirada (sin «clac-clac»).
+   * - Si `isFinal === true`: aterrizaje con material real + un toque sutil de confirmación.
+   */
+  dieLock(atk: boolean, isFinal = true) {
+    if (turbo() || muted) return;
+    const now = performance.now();
+    const gap = now - lastLockAt;
+    lastLockAt = now;
+    const at0 = gap < 32 ? 0.022 : 0;
+    const scale = gap < 32 ? 0.78 : 1;
+    const p = atk ? 1.04 : 0.9;
+    const pan = atk ? -0.22 : 0.22;
+
+    if (!isFinal) {
+      // Primer dado: cierre natural, suave y limpio (misma línea progresiva que los ticks).
+      dieMaterialHit(0.55 * scale, p, pan, at0, 0.35);
+      return;
+    }
+
+    // Último dado: el mismo golpe de material que los rebotes, pero más grave y con un punto más de cuerpo.
+    dieMaterialHit(1.12 * scale, p * 0.72, pan, at0, 0.95);
+    // cierre satisfactorio: nota cálida y muy suave al quedar el resultado
+    chan = "dice";
+    tone(523.25 * (atk ? 1 : 0.89), 0.16, { type: "sine", vol: 0.09, at: at0 + 0.03, a: 0.006 });
+    chan = null;
   },
   /** Zoom in suave: brisa breve y sutil. */
   zoomIn() {

@@ -1,55 +1,67 @@
-# Engineering Standards
+# Conquesta Catalunya (ConquestCat): guía para asistentes de IA
 
-## 1. Analyze before coding
-- Inspect the existing project structure before making changes.
-- Understand the current architecture and dependencies.
-- Identify the root cause before fixing bugs.
-- Avoid assumptions about existing functionality.
+Juego web en TypeScript + Vite (PWA) sobre un mapa SVG de Cataluña. Los imperios se conquistan a dados. La interfaz está en catalán (y parte del Modo Libre, en castellano). Los comentarios del código, en castellano y catalán.
 
-## 2. Architecture
-- Follow established architectural patterns.
-- Keep components, business logic and data access separated.
-- Prefer small, reusable and maintainable modules.
-- Avoid unnecessary abstractions and overengineering.
-- Do not duplicate existing functionality.
+## Antes de tocar nada
+1. Lee el archivo que vas a cambiar; no supongas su contenido.
+2. Si la petición es ambigua, pregunta.
+3. Al terminar: `npx tsc --noEmit` y `npx vitest run src` (reglas, con Vitest), las pruebas de `tests/*.test.mjs` (usan `node:test`, no Vitest) y `npm run build`, y prueba a mano (lista al final).
 
-## 3. Code quality
-- Write clean, readable and strongly typed code.
-- Avoid `any` unless strictly justified.
-- Handle errors explicitly.
-- Avoid unnecessary dependencies.
-- Preserve existing functionality unless changes are requested.
+## Archivos
+| Archivo | Responsabilidad |
+|---|---|
+| `main.ts` | Orquestación: mapa, resaltados, batalla, conquista doble, massacre, guardado, menú |
+| `camera.ts` | Encuadre, animación, arrastre, pinza y rueda (se conecta con `initCamera`) |
+| `rules.ts` | Reglas puras: massacre, vecino más débil (pruebas en `rules.test.ts`) |
+| `doble.ts` | Conquista doble (se conecta con `initDoble`) |
+| `perf.ts` | Aviso de tirones en consola (solo desarrollo) |
+| `store.ts` | Estado compartido: `G` (partida, se reasigna solo con `setGame`), `SIM`, `newGame` |
+| `types.ts` | `Muni`, `Data`, `Empire`, `Game` |
+| `geo.ts` | Fronteras (`computeArcs`), comarcas (`makeComarques`, `calcInscribed`) |
+| `ranking.ts` | Clasificación cada 3 batallas y rótulo inicial |
+| `effects.ts` | Destello de frontera y temblor |
+| `tiktok.ts` | Modo TikTok, márgenes, guía, panel de ajustes, `DEV_TOOLS` |
+| `data.ts` | Carga de `municipis.json` |
+| `dom.ts` / `colors.ts` / `confetti.ts` | Utilidades, paleta, confeti |
+| `dice.ts` | Animación de dados |
 
-## 4. Performance
-- Consider CPU, memory, rendering and network costs.
-- Avoid unnecessary React re-renders.
-- Optimize algorithms before applying micro-optimizations.
-- Measure performance when possible.
-- Prioritize mobile performance and responsiveness.
+Otros módulos importados, **no revisados al escribir esta guía**: `../fusion` (animación de fusión), `libre`, `libreMode`, `sound`, `sound-extra`, `emblem`, `escudos-disponibles`, `timing`, `multiplier`, `dice-logic`, `state`, `save`.
 
-## 5. Testing
-- Run relevant tests after every meaningful change.
-- Add regression tests for fixed bugs.
-- Validate edge cases and failure scenarios.
-- Use Playwright for browser-level testing when appropriate.
-- Never claim tests passed without executing them.
+## Pantalla
+- `#frame` es el lienzo (9:16 en TikTok y lo único que se graba). `#ctl` (botones) queda fuera en TikTok y superpuesto en público.
+- Mitad superior: `#map` y `#hd`. Mitad inferior: `#pn` (tarjetas y popups).
+- **`screen.css` es el único que posiciona mapa, HUD, panel y tarjetas.** No añadas reglas de posición en otros CSS, ni capas «ajustes vN», ni `!important` (salvo movimiento reducido).
+- Los dos modos comparten estructura; solo cambian `--ml --mr --mt --mb`. En TikTok salen de `--tt-*` (por defecto: arriba 7, abajo 12, izquierda 4, derecha 15, en %). La asimetría es intencionada.
+- El VS se sitúa con `--role`, `--gap` y `--name`, las mismas variables que dimensionan las filas. Si cambias una fila, usa esas variables. El nombre va en una línea con «…».
+- `style.css`, `sim-ui.css` y `public-ui.css`: aspecto de menú, mapa, popups, clasificación y controles.
 
-## 6. Changes
-- Make the smallest effective change.
-- Do not rewrite entire files unnecessarily.
-- Never remove existing functionality without authorization.
-- Do not modify unrelated files.
-- Explain important architectural decisions.
+## Flujo de una batalla (simulación)
+`loop()` → `spin()` atacante → `spin()` defensor → `battle()` → `resolveBattle` → `runFusion()` → massacre (si gana por más del doble) → `runDoble()` (moneda) → `afterBattle()` → clasificación cada 3 rondas o `fin()`.
 
-## 7. Completion criteria
-Before considering a task complete:
-- Review all modified files.
-- Run relevant tests.
-- Run lint and type checking when available.
-- Verify that no regressions were introduced.
-- Report what changed, what was tested and any remaining limitations.
+## Reglas que no se deben romper
+- **Cancelación:** `SIM.tok` identifica la sesión. Tras cada `await`, `setTimeout` o frame, comprueba `tok !== SIM.tok` y sal.
+- **Reproducibilidad:** lo que decide el resultado usa `simRng` (semilla); lo decorativo usa `Math.random`. No cambies el orden de las llamadas a `simRng`.
+- `M`, `N`, `P` y `arcs` cambian entre municipios y comarcas (`useUnits`).
+- Se conquista siempre el imperio entero (`absorb`).
+- Las claves de guardado (`cc_sim_state`, `cc_simc_state`, `cc_libre_state`, `cc_tt`) y el formato JSON de exportación deben seguir siendo compatibles.
+- `path{}` en `style.css` pisa atributos SVG: en trazos nuevos usa `element.style`.
+- `prefers-reduced-motion` se respeta en cada animación nueva.
+- El Modo Libre está en desarrollo y comparte tarjetas y batalla: pruébalo tras cambiar cualquiera de las dos.
 
-## 8. Skill usage
-- Use available Skills when relevant to the task.
-- Avoid loading unrelated Skills.
-- Prefer project-specific conventions over generic recommendations.
+## Dónde modificar
+| Quiero cambiar | Ir a |
+|---|---|
+| Tamaños o posición en pantalla | `screen.css` |
+| Márgenes TikTok por defecto | `TT_DEF` en `tiktok.ts` (un valor guardado en `cc_tt` tiene prioridad) |
+| Contenido de las tarjetas | `vsCards()` en `main.ts` |
+| Ruleta de nombres | `slot()`, `spin()` |
+| Encuadre del mapa | `zone()`, `fullView()`, `frame()` en `camera.ts` |
+| Probabilidad de la moneda (80 %) | `planDouble()` en `rules.ts` |
+| Condición de massacre | `isMassacre()` en `rules.ts` |
+| Multiplicadores y dados | `multiplier.ts`, `dice-logic.ts` |
+
+## Pendiente
+Sacar de `main.ts` los resaltados, la batalla, la conquista doble y el guardado. Conviene hacerlo de uno en uno, compilando y probando entre cada uno.
+
+## Prueba manual
+Simulación de municipios y de comarcas (varias batallas, conquista doble, clasificación), continuar partida, repetir sorteo y batalla, exportar e importar, Modo Libre, y modo TikTok con la guía activada.
