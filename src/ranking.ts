@@ -7,17 +7,8 @@ import { delayMs } from "./timing";
 export type RankRow={id:number,pos:number,size:number};
 export let rankPrev:Map<number,{pos:number,size:number}>|null=null;   // foto de la clasificación anterior (pos -1 = sin posición conocida)
 export const rankList=():RankRow[]=>[...G.E.entries()].sort((x,y)=>y[1].m.size-x[1].m.size||y[1].pop-x[1].pop).map(([id,e],pos)=>({id,pos,size:e.m.size}));
-export function closeRank(){document.querySelectorAll("#rank:not(.leaving)").forEach(r=>{if(reducedMotion()){r.remove();return}r.classList.add("leaving");setTimeout(()=>r.remove(),delayMs(300,SIM.speed))});document.getElementById("confetti")?.remove();hideHook()}
-/* Hook d'inici: 2 s centrat al llenç mentre es fa el primer sorteig */
-export let hookPending=false,hookT=0;
-export function hideHook(){clearTimeout(hookT);document.getElementById("hook")?.remove()}
-export function showHook(scopeName:string,units:string){hideHook();
- const c=scopeName,w=document.createElement("div");w.id="hook";
- const card=document.createElement("div");card.className="hk-card";
- const t=document.createElement("div");t.className="hk-t";t.append("Qui dominarà");
- const b=document.createElement("b");b.textContent=c+"?";t.appendChild(b);
- const sb=document.createElement("div");sb.className="hk-s";sb.textContent=G.S.size+" "+units+" · 1 sol imperi";
- card.append(t,sb);w.appendChild(card);$("#frame").appendChild(w);hookT=window.setTimeout(hideHook,reducedMotion()?0:delayMs(2000,SIM.speed))}
+export function closeRank(){document.querySelectorAll("#rank:not(.leaving)").forEach(r=>{if(reducedMotion()){r.remove();return}r.classList.add("leaving");setTimeout(()=>r.remove(),delayMs(300,SIM.speed))});document.getElementById("confetti")?.remove()}
+
 export function showRank(emblemUrl:(id:number)=>string,lab:(id:number)=>string){
  closeRank();sfx.rank();
  const ROW=34,all=rankList(),top=all.slice(0,10),prev=rankPrev;
@@ -49,5 +40,4 @@ export function showRank(emblemUrl:(id:number)=>string,lab:(id:number)=>string){
   };
   setTimeout(apply,reduced?0:delayMs(250,SIM.speed));
   rankPrev=new Map(all.map(r=>[r.id,{pos:r.pos,size:r.size}]))}
-export const setRankPrev=(v:typeof rankPrev)=>{rankPrev=v};
-export const setHookPending=(v:boolean)=>{hookPending=v};
+export const setRankPrev=(v:typeof rankPrev)=>{rankPrev=v}

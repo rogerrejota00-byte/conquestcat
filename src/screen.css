@@ -50,7 +50,9 @@ body.tiktok .reel.idle b{visibility:hidden}
 .vs-chips{width:max-content;margin:0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u) * .8);font-size:calc(var(--u) * 3.5);color:var(--mu);white-space:nowrap;overflow:hidden}
 .vs-chips:empty{visibility:hidden}
 .vs-chip-row{display:inline-flex;align-items:center;gap:4px;line-height:1.15}
+.vs-chip-row:last-child{align-items:flex-end;line-height:1.4}
 .vs-chip-ico{width:1.6em;height:1.6em;object-fit:contain;flex:none}
+.vs-chip-row:last-child .vs-chip-ico{object-position:center bottom}
 .vs-chip-ico-pop{filter:brightness(0) invert(.85)}
 .vs-chip-gold{color:var(--gold);font-weight:800;font-size:.75em}
 .vs-dice{display:flex;justify-content:center;gap:calc(var(--u) * 1.5)}
@@ -123,3 +125,24 @@ body:has(#rank:not(.leaving)) :is(#map,#hd,#pn,#massacre){visibility:hidden}
 .cr-view ul{margin:0;padding:0;list-style:none;column-gap:2cqw;font-size:max(12px,3.4cqw);font-weight:700}
 .cr-view li{break-inside:avoid;padding:1.4cqw 0;color:rgba(255,255,255,.92)}
 .cr-view small{display:block;font-size:.8em;color:var(--gold)}
+
+/* Final: sense divisió, el mapa ocupa tota la pantalla */
+body.playing:has(#pn .vs-end) #map{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+body.playing:has(#pn .vs-end) #hd{display:none}
+
+/* Pantalla final: la informació sobre el mapa desenfocat */
+body.playing #pn:has(.vs-end){top:0;padding-top:var(--mt);justify-content:center}
+#pn:has(.vs-end)::before{display:none}
+#pn:has(.vs-end)>:not(.vs-end){display:none}
+#pn .champ{flex:1;min-height:0;width:100%;max-width:480px;margin:0 auto}
+
+/* España: bajo una bandera no se ve el color del imperio */
+#g path.has-flag{fill:#0b1b31!important;stroke:#0b1b31!important}
+
+/* España: divisoria rojo-amarillo-rojo y banderas con esquinas redondeadas */
+body.spain #pn{padding-top:calc(max(8px,2.4cqw) + var(--vs-top,2) * 1cqh)}
+body.spain #pn::before,body.spain .rk-card::before{height:max(8px,2.4cqw);background:linear-gradient(#c60b1e 0 25%,#ffc400 25% 75%,#c60b1e 75%)}
+body.spain #pn:has(.vs-end)::before{display:none}
+.vs-emb[src*="banderas/"]{height:calc(var(--emb) * .67);margin-block:calc(var(--emb) * .165);object-fit:cover;border-radius:calc(var(--emb) * .1)}
+.rk-emb[src*="banderas/"]{height:18px;object-fit:cover;border-radius:4px}
+.champ-emb[src*="banderas/"]{flex:0 0 auto;width:calc(var(--u) * 55);height:auto;max-height:none;aspect-ratio:3/2;object-fit:cover;border-radius:calc(var(--u) * 3)}

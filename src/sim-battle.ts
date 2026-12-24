@@ -40,6 +40,7 @@ export interface SimBattleDeps {
   onBattleStart: (a: number, d: number) => void;
   onResolveStart: () => void;
   isDobleConquista: () => boolean;
+  noExtras: () => boolean;
   clearDobleConquista: () => void;
   setRerollSide: (side: "atk" | "def", val: boolean) => void;
   T: (fn: () => void, ms: number) => void;
@@ -74,7 +75,7 @@ export function runBattle(a: number, defId: number) {
     d.msg(G.last);
     sfx.winner();
     d.contactBurst();
-    const massacre = isMassacre(ta * am, tb * dm);
+    const massacre = !d.noExtras() && isMassacre(ta * am, tb * dm);
     if (massacre) {
       flashLine(d.contactD(a, defId), "#da121a", true);
       shake();

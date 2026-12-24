@@ -1,32 +1,35 @@
+import { loadProvincias, provincias, watchTexts } from "./provincias";
+import { initFlags, syncFlags } from "./flags";
 import "./style.css";
 import "./sim-ui.css";
 import "./public-ui.css";
 import "./screen.css";
 import type { Muni, Data } from "./types";
 import { loadData } from "./data";
-import { $, hs, rng, fmt, morph, nm, nameFs, escH, qa } from "./dom";
+import { $, rng, morph, nm, nameFs, qa } from "./dom";
 import type { Empire } from "./types";
 import { G, setGame, newGame, SIM } from "./store";
 import { computeArcs, makeComarques, calcInscribed, type Arc } from "./geo";
-import { initEffects, clearFlashes, flashLine, shake } from "./effects";
+import { initEffects, clearFlashes } from "./effects";
 import { initHighlights, clearHighlightCache, dimBorders, setBattleFocus, spinFocus, spinMuniFocus, clearBattleFocus, focusKeep, getBattleFocusIds, resetBattleFocusState } from "./highlights";
-import { rankPrev, setRankPrev, hookPending, setHookPending, rankList, closeRank, showRank, showHook } from "./ranking";
+import { setRankPrev, rankList, closeRank, showRank } from "./ranking";
 import { reducedMotion } from "./dom";
 import { initCamera, sz, sc, toW, fitAll, frame, stopCam, camIdle, bb, camBusy, lastIds, idleView, setIdle, setLastIds, resetBounds } from "./camera";
-import { isMassacre, weakest, transfer } from "./rules";
 import { parseSimState } from "./sim-export";
 import { exportSimFile } from "./sim-storage";
 import { type Snap, createSnap, updateRedoButtons, applySnapToGame } from "./snapshots";
 import { initSimBattle, runBattle, resetSimStats, setSimStats, getSimStats } from "./sim-battle";
 import { initLibreUI, renderLibreTargets, reframeLibre, showLibreGameOver, showLibreVictory } from "./libre-ui";
-import { initDoble, runDoble, hideDoblePopup } from "./doble";
+import { initDoble, hideDoblePopup } from "./doble";
 import { watchFrames } from "./perf";
 import { initCredits } from "./credits";
-import { PAL, dimHex, tint } from "./colors";
-import { confetti } from "./confetti";
+import { PAL } from "./colors";
+import { initConquest, cancelFusion, runFusion, massacreFusion, hideMassacre, pulseBorder, contactD } from "./conquest";
+import { initGameEnd, fin, resetFinal, finalLocked } from "./game-end";
 import { showBattleBanner } from "./banner";
+import { asset } from "./assets.ts";
 import { TT, DEV_TOOLS, ttOpen, initTikTok } from "./tiktok";
-import { playFusion, borderOrigin, resetFusion, syncEmblems, setEmblemFocus, type FusionCtx, type FusionJob } from "../fusion";
+import { resetFusion, syncEmblems, setEmblemFocus, type FusionCtx } from "../fusion";
 import { sfx } from "./sound";
 import { openSoundPanel } from "./sound-panel";
 import { getAttackableNeighbors, libreFollowIds } from "./libre";
@@ -34,7 +37,7 @@ import { createLibreMode, loadLibreSave, type LibreRuntime } from "./libreMode";
 import { badgeUrl } from "./emblem";
 import { ESCUDOS_MUNI, ESCUDOS_COMARCA } from "./escudos-disponibles";
 import { sfxX } from "./sound-extra";
-import { delayMs, pause } from "./timing";
+import { delayMs } from "./timing";
 import { empMult } from "./multiplier";
 import {
   animateDice as animateDiceUI,
@@ -58,12 +61,14 @@ const D: Data = await loadData();
 
 const MM = D.m;
 let M: Muni[] = MM, N = M.length;
-type UMode = "m" | "c";
+type UMode = "m" | "c" | "p";
 let UM: UMode = "m";   // unidades del mapa: "m" municipios · "c" comarcas
-const UL = () => UM == "c" ? { pl: "comarques", ab: "com.", un: "Comarca" } : { pl: "municipis", ab: "mun.", un: "Municipi" };
-const SK = () => UM == "c" ? "cc_simc_state" : "cc_sim_state";
+const UL = () => UM == "p" ? { pl: "provincias", ab: "prov.", un: "Provincia" } : UM == "c" ? { pl: "comarques", ab: "com.", un: "Comarca" } : { pl: "municipis", ab: "mun.", un: "Municipi" };
+const simKey = (k: UMode) => k == "p" ? "cc_simp_state" : k == "c" ? "cc_simc_state" : "cc_sim_state";
+const SK = () => simKey(UM);
+const unitList = (k: UMode) => k == "p" ? provincias()!.M : k == "c" ? buildCom().M : MM;
 const LIBRE_KEY = "cc_libre_state";
-const scope = () => UM == "c" ? "" : ($("#sc") as HTMLSelectElement).value;
+const scope = () => UM != "m" ? "" : ($("#sc") as HTMLSelectElement).value;
 let COM: { M: Muni[]; arcs: Arc[]; geo: boolean } | null = null;
 M.forEach((m,i)=>m[6].forEach(j=>{if(j>=0&&j<N&&!M[j][6].includes(i))M[j][6].push(i)}));
 const ll=M.findIndex(m=>m[0]=="Llívia"),pg=M.findIndex(m=>m[0]=="Puigcerdà");
@@ -88,24 +93,43 @@ initCamera({svg,w:D.w,h:D.h,paths:()=>P,moved:()=>scheduleSync(),settled:()=>flu
 /* ---------- Unitats del mapa: municipis (947) → comarques ---------- */
 const libreUnit=():UMode=>((document.getElementById("libre-unit") as HTMLSelectElement|null)?.value==="c"?"c":"m");
 const libreKey=(k:UMode=UM)=>k==="c"?"cc_librec_state":LIBRE_KEY;
-function syncContinue(){$("#bc").style.display=hasSave(localStorage,"cc_sim_state")?"inline-block":"none";$("#bcc").style.display=hasSave(localStorage,"cc_simc_state")?"inline-block":"none";$("#blc").style.display=hasSave(localStorage,libreKey(libreUnit()))?"inline-block":"none"}
+function syncContinue(){$("#bcp").style.display=hasSave(localStorage,"cc_simp_state")?"inline-block":"none";$("#bc").style.display=hasSave(localStorage,"cc_sim_state")?"inline-block":"none";$("#bcc").style.display=hasSave(localStorage,"cc_simc_state")?"inline-block":"none";$("#blc").style.display=hasSave(localStorage,libreKey(libreUnit()))?"inline-block":"none"}
 const buildCom=()=>COM??=makeComarques(MM,byC,arcsM);
 /** Canvia el mapa entre municipis i comarques (repinta els traçats, fronteres i context de fusió). */
 function useUnits(k:UMode){
  if(k===UM)return;
- fusion?.cancel();resetFusion();
+ cancelFusion();resetFusion();
  resetBattleFocusState();setEmblemFocus(null);clearHighlightCache();highlightGroup.innerHTML="";clearContact();borderGroup.innerHTML="";
+ $("#nx").textContent=k=="p"?"Siguiente batalla":"Següent batalla";
  UM=k;
+ document.body.classList.toggle("spain",k==="p");
  let C:{M:Muni[];arcs:Arc[]}|null=null;
- if(k=="c"){C=buildCom();M=C.M;arcs=C.arcs}else{M=MM;arcs=arcsM}
+ if(k!="m"){C=k=="p"?provincias()!:buildCom();M=C.M;arcs=C.arcs}else{M=MM;arcs=arcsM}
  N=M.length;resetBounds();
- gg.innerHTML=M.map((m,i)=>`<path data-i="${i}" d="${m[3]}"${k=="c"?' fill-rule="evenodd"':""}/>`).join("");
+ gg.innerHTML=M.map((m,i)=>`<path data-i="${i}" d="${m[3]}"${k!="m"?' fill-rule="evenodd"':""}/>`).join("");
  P=[...gg.children] as SVGPathElement[];
+ svg.querySelector(".can-box")?.remove();
+ if(k==="p"){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  M.forEach((m,i)=>{if(m[7]==="35"||m[7]==="38"){const b=P[i].getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height)}});
+  if(x0<Infinity){
+   const pad=Math.max(40,(x1-x0)*.05);
+   const r=document.createElementNS("http://www.w3.org/2000/svg","rect");
+   r.setAttribute("class","can-box");
+   r.setAttribute("x",String(x0-pad));r.setAttribute("y",String(y0-pad));
+   r.setAttribute("width",String(x1-x0+pad*2));r.setAttribute("height",String(y1-y0+pad*2));
+   r.setAttribute("rx","48");r.setAttribute("pointer-events","none");
+   r.style.cssText="fill:none;stroke:rgba(180,190,205,0.8);stroke-width:20";
+   gg.before(r);
+  }
+ }
  ctx=mkCtx();
  byName.clear();byCodi.clear();M.forEach((m,i)=>{byName.set(m[0].trim().toLowerCase(),i);byCodi.set(String(m[7]),i)});
- if(k=="c"&&COM&&!COM.geo){calcInscribed(COM,svg,P);COM.geo=true}}
+ const G2=k=="p"?provincias():k=="c"?COM:null;const P2=k=="p"?provincias():null;
+ if(P2&&!P2.geo&&Object.keys(P2.flags).length){for(const m of P2.M){m[8]=m[4];m[9]=m[5];m[10]=150}P2.geo=true}   // con banderas no hay escudos que colocar
+ if(G2&&!G2.geo){calcInscribed(G2,svg,P);G2.geo=true}}
 /** Pantallas: menú (mapa entero de fondo) / partida (HUD) / simulación (panel de altura fija + controles). */
-function showMenu(){setNext(false);closeAll();setIdle(true);useUnits("m");syncContinue();   // «Continuar» aparece en cuanto hay partida guardada
+function showMenu(){resetFinal();setNext(false);closeAll();setIdle(true);useUnits("m");syncContinue();   // «Continuar» aparece en cuanto hay partida guardada
  document.body.classList.remove("playing","sim");$("#menu").style.display="block";fitAll()}
 function hideMenu(sim:boolean){setIdle(false);setLastIds([]);document.body.classList.add("playing");document.body.classList.toggle("sim",sim);$("#menu").style.display="none"}
 let booted=false;
@@ -118,6 +142,8 @@ let pnT=0;
 let rerollSide:{atk:boolean;def:boolean}={atk:false,def:false};
 /** Panel con entrada/salida suaves (misma duración y curva que la barra): solo anima al pasar de vacío a lleno o al revés, no en cada tirada. */
 const msg=(h:string,noAnim=false)=>{const pn=$("#pn"),had=pn.childElementCount>0;
+  if(!h)resetFinal();
+  else if(finalLocked(h,pn))return;
   if(!h){if(!had||pn.classList.contains("leave"))return;if(reducedMotion()){pn.innerHTML="";return}pn.classList.add("leave");pnT=window.setTimeout(()=>{pn.classList.remove("leave");pn.innerHTML=""},280);return}
   clearTimeout(pnT);const wasLeaving=pn.classList.contains("leave");pn.classList.remove("leave");
   if(had&&!wasLeaving){const next=document.createElement("div");next.innerHTML=h;morph(pn,next)}else pn.innerHTML=h;
@@ -144,6 +170,7 @@ const owner=(i:number)=>G.ow[i]??null;
 let libreDef:number|null=null;
 
 function refreshBorders(){
+ syncFlags();
  clearHighlightCache();
  const byOwner=new Map<number,string[]>();
  const addArc=(id:number,d:string)=>{const arr=byOwner.get(id)||[];arr.push(d);byOwner.set(id,arr)};
@@ -185,20 +212,20 @@ function onPanelClick(e:Event){const el=e.target as HTMLElement,id=el.id;
  if(id=="nx")loop();
  if(id=="rd-draw"&&snapDraw){restoreSnap(snapDraw);loop()}
  if(id=="rd-bat"&&snapBat&&snapBat.a!==undefined){const sn=snapBat;restoreSnap(sn);loop({a:sn.a!,d:sn.d!})}
+ if(id=="dev-fin"&&DEV_TOOLS)forceLastBattle();
  if(id=="pl"){SIM.auto=true;renderCtl();if(waitNext)loop()}
  if(id=="pa"){SIM.auto=false;renderCtl()}   // la batalla en curso termina y luego se detiene
  if(id=="snd")el.textContent=sfx.toggle()?"🔇":"🔊";
  if(id=="ttb")ttOpen(true);
  if(id=="sndcfg")openSoundPanel();
  if(id=="exp")exportSim(UM);
- if(id=="sx"){setNext(false);SIM.auto=false;SIM.tok++;fusion?.cancel();resetFusion();clearBattleFocus();hideSimNav();showMenu()}
+ if(id=="sx"){setNext(false);SIM.auto=false;SIM.tok++;cancelFusion();resetFusion();clearBattleFocus();hideSimNav();showMenu()}
  if(el.dataset.s){SIM.speed=+el.dataset.s;[...el.parentNode!.querySelectorAll<HTMLElement>("[data-s]")].forEach(b=>b.className=b==el?"":"g")}
   if(id=="mn"){hideSimNav();showMenu();$("#note").innerHTML=""}
   if(id=="libre-again"){hideSimNav();showMenu();startLibre(G.playerId??undefined)}
   if(id=="libre-menu"){hideSimNav();showMenu();$("#note").innerHTML=""}
   if(el.dataset.t){battleLibre(+el.dataset.t)}
-  if(id=="libre-confirm"){confirmarAtaqueLibre()}
-  if(id=="sh"){try{navigator.share?navigator.share({text:G.txt}):navigator.clipboard.writeText(G.txt).then(()=>{el.textContent="✔ Copiat"})}catch(x){}}}
+  if(id=="libre-confirm"){confirmarAtaqueLibre()}}
 $("#pn").addEventListener("click",onPanelClick);
 $("#ctl").addEventListener("click",onPanelClick);
 sfx.speed=()=>SIM.speed;
@@ -206,7 +233,6 @@ sfx.speed=()=>SIM.speed;
 let waitNext=false;
 function setNext(on:boolean){waitNext=on;const b=document.getElementById("nx");if(b)b.hidden=!on}
 let simSeed=0,simEp="",simRng:()=>number=Math.random;
-let fusion: ReturnType<typeof playFusion> | null = null;
 let doblePos = -1;     // posición 0, 1 o 2 dentro del grupo de 3 batallas
 let dobleConquista = false; // true si la batalla actual debe activar conquista doble
 let lastWasDouble=false;
@@ -262,6 +288,7 @@ const nfc=(t:string)=>t.normalize("NFC");
 const COM_ALIAS:Record<string,string>={"Aran":"Val d'Aran","Anoia":"l'Anoia"};
 function emblemUrl(id:number):string{
   const m=M[id];
+  if(UM==="p"){const f=provincias()!.flags[m[7]];return f?asset("banderas/"+f):badgeUrl(m[0])}
   if(UM!=="c")return ESCUDOS_MUNI.has(m[7])?`escudos/${m[7]}.webp`:badgeUrl(m[0]);
   const n=nfc(m[0]);const k=COM_ALIAS[n]??n;return ESCUDOS_COMARCA.has(k)?`escudos_comarcas/${encodeURIComponent(k)}.webp`:badgeUrl(m[0])}
 (window as any).__embFb=(im:HTMLImageElement)=>{im.onerror=null;im.style.visibility="";im.src=badgeUrl(im.dataset.n||"")};
@@ -288,7 +315,7 @@ const T=(f:()=>void,ms:number)=>{const k=SIM.tok;setTimeout(()=>{if(k==SIM.tok)f
 function renderCtl(){
  const speeds=DEV_TOOLS?[1,3,10,30,100]:[1,3,10];   // en público solo ×1 ×3 ×10
  simnav.innerHTML=`<div class="seg" role="group" aria-label="Velocitat">${speeds.map(s=>`<button class="${SIM.speed==s?"":"g"}" data-s="${s}">×${s}</button>`).join("")}</div>`+
-  `<div class="ico">${DEV_TOOLS?`<button class="g" id="rd-draw" disabled title="Repeteix sorteig" aria-label="Repeteix sorteig">🎲</button><button class="g" id="rd-bat" disabled title="Repeteix batalla" aria-label="Repeteix batalla">⚔️</button>`:""}<button class="g" id="snd" title="So" aria-label="So">${sfx.muted()?"🔇":"🔊"}</button><button class="g" id="exp" title="Desa la partida" aria-label="Desa la partida">💾</button>${DEV_TOOLS?`<button class="g" id="ttb" title="Ajustos TikTok" aria-label="Ajustos TikTok">📱</button><button class="g" id="sndcfg" title="Ajustos de so" aria-label="Ajustos de so">🎚️</button>`:""}<button class="g" id="sx" title="Tanca" aria-label="Tanca">✕</button></div>`;
+  `<div class="ico">${DEV_TOOLS?`<button class="g" id="rd-draw" disabled title="Repeteix sorteig" aria-label="Repeteix sorteig">🎲</button><button class="g" id="rd-bat" disabled title="Repeteix batalla" aria-label="Repeteix batalla">⚔️</button><button class="g" id="dev-fin" title="Última batalla (dev)" aria-label="Última batalla">🏁</button>`:""}<button class="g" id="snd" title="So" aria-label="So">${sfx.muted()?"🔇":"🔊"}</button><button class="g" id="exp" title="Desa la partida" aria-label="Desa la partida">💾</button>${DEV_TOOLS?`<button class="g" id="ttb" title="Ajustos TikTok" aria-label="Ajustos TikTok">📱</button><button class="g" id="sndcfg" title="Ajustos de so" aria-label="Ajustos de so">🎚️</button>`:""}<button class="g" id="sx" title="Tanca" aria-label="Tanca">✕</button></div>`;
  simnav.classList.add("on");setRedo()}
 function hideSimNav(){simnav.classList.remove("on")}
 preloadDieFaces();   // precarga: sin parpadeo al girar
@@ -310,8 +337,8 @@ function loadEmb(id:number):Promise<string>{
  return p}
 const embUrl=(id:number)=>{const u=emblemUrl(id),f=embFinal.get(u);if(f)return f;if(!embCache.has(u)){const im=new Image();im.decoding="sync";im.src=u;embCache.set(u,im)}return u};
 const fmtPop=(p:number)=>p>=1e6?`${(p/1e6).toFixed(1).replace(".",",")}M`:p>=1e3?`${Math.round(p/1e3)}mil`:String(p);
-["/icons/poblacion.svg","/icons/castillo.svg"].forEach(s=>{const im=new Image();im.decoding="sync";im.src=s});
-const vsChipsHtml=(e?:Empire)=>e?`<span class="vs-chip-row"><img class="vs-chip-ico vs-chip-ico-pop" src="/icons/poblacion.svg" alt="" decoding="sync">${fmtPop(e.pop)} <span class="vs-chip-gold">(x${empMult(e).toFixed(1)})</span></span><span class="vs-chip-row"><img class="vs-chip-ico" src="/icons/castillo.svg" alt="" decoding="sync">${e.m.size}</span>`:"";
+[asset("icons/poblacion.svg"),asset("icons/castillo.svg")].forEach(s=>{const im=new Image();im.decoding="sync";im.src=s});
+const vsChipsHtml=(e?:Empire)=>e?`<span class="vs-chip-row"><img class="vs-chip-ico vs-chip-ico-pop" src="${asset("icons/poblacion.svg")}" alt="" decoding="sync">${fmtPop(e.pop)} <span class="vs-chip-gold">(x${empMult(e).toFixed(1)})</span></span><span class="vs-chip-row"><img class="vs-chip-ico" src="${asset("icons/castillo.svg")}" alt="" decoding="sync">${e.m.size}</span>`:"";
 const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",idle=false,pending=false,settledCount?:number)=>{
  const card=(id:number|null,rolls:number[],kind:"atk"|"def",role:string,win:boolean)=>{
   const e=id===null?undefined:G.E.get(id),m=e?empMult(e):0;
@@ -324,10 +351,10 @@ const vsCards=(a:number|null,d:number|null,ra:number[],rb:number[],res?:"a"|"d",
     return `<span class="die${rolling?" roll":""}" data-v="${rolls[i]}" data-i="${i}">${dieFace(face)}</span>`;
   }).join("");
   return `<div class="vs-card ${kind}${id!==null?" locked":""}${kind==="def"&&pending?" pending":""}${res?(win?" win":" lose"):""}" id="vs-${kind}"><div class="vs-role">${role}</div>`+
-   `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?(idle?"Per sortejar":""):nm(lab(id))}</b></div></div>`+
+   `<div class="vs-name">${id===null?"":`<img class="vs-emb" src="${embUrl(id)}" alt="" decoding="sync" width="32" height="32" data-n="${qa(lab(id))}" onerror="window.__embFb(this)">`}<div class="reel${id===null?(idle?" idle":" spinning"):""}"><b style="font-size:${nameFs(id===null?"":lab(id))}">${id===null?"":nm(lab(id))}</b></div></div>`+
    `<div class="vs-chips">${vsChipsHtml(e)}</div>`+
    `<div class="vs-dice">${dice}</div>`+`<div class="vs-sum"${settled.length&&e?"":' style="visibility:hidden"'}><span class="f">x ${m.toFixed(1)}</span><span class="r">${(sum*m).toFixed(1)}</span></div>`+`</div>`};
-  return `<div class="versus"><div class="vs-side atk">${card(a,ra,"atk","",res==="a")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${card(d,rb,"def","",res==="d")}</div></div>`};
+  return `<div class="versus"><div class="vs-side atk">${card(a,ra,"atk","",res==="a")}</div><img class="vs-mid" src="${UM==="p"?asset("icons/vs_icon_esp.png"):asset("icons/vs_icon.png")}" alt="VS"><div class="vs-side def">${card(d,rb,"def","",res==="d")}</div></div>`};
 const slotAnims:{atk:Animation[];def:Animation[]}={atk:[],def:[]};
 const slotEmbAnims:{atk:Animation|null;def:Animation|null}={atk:null,def:null};
 interface SlotEls{card:HTMLElement|null;r:HTMLElement|null;b:HTMLElement|null;bAlt:HTMLElement|null;nb:Element|null;im:HTMLImageElement|null;cur:number;hasText:boolean}
@@ -413,63 +440,6 @@ const nxt=()=>{setNext(true);return ""};   // el botón vive en #ctl (fuera del 
  */
 /* ---------- Conquesta d'imperi: SIEMPRE se conquista el imperio entero (batalla normal, doble y massacre) ---------- */
 /** Traspasa TODO el imperio `lo` al ganador `w` (estado + datos para la animación de fusión). No pinta. */
-function absorb(w: number, lo: number): FusionJob {
-  const Lo = G.E.get(lo)!;
-  let contact = -1, loserMuni = -1;
-  outer: for (const i of Lo.m) { for (const n of M[i][6]) { if (G.ow[n] === w) { contact = n; loserMuni = i; break outer; } } }
-  const origin: [number, number] = contact < 0 ? [M[lo][4], M[lo][5]] : borderOrigin(M, loserMuni, contact);
-  let border = '';
-  for (const arc of arcs) { const oa = owner(arc.a), ob = arc.b === null ? null : owner(arc.b); if ((oa === w && ob === lo) || (oa === lo && ob === w)) border += arc.d; }
-  const { gained: mv, kept: old } = transfer(G.E, G.ow, w, lo);
-  let contour = '';
-  for (const arc of arcs) { const oa = owner(arc.a), ob = arc.b === null ? null : owner(arc.b); if ((oa === w && (ob === null || ob !== w)) || (ob === w && (oa === null || oa !== w))) contour += arc.d; }
-  return { winner: w, loser: lo, kept: old, gained: mv, origin, border, contour };
-}
-/** absorb + repintado + animación de fusión. Devuelve la animación (usa `.done`). */
-function runFusion(w: number, lo: number) {
-  const job = absorb(w, lo);
-  job.kept.forEach(paint); refreshBorders(); setBattleFocus({ atk: w, def: lo, outline: false });
-  sfx.fusion(1900 / SIM.speed);
-  fusion = playFusion(ctx, job);
-  return fusion;
-}
-
-/* ---------- Massacre: victoria por más del doble → el ganador absorbe también a su vecino más débil ---------- */
-let massT=0;
-function hideMassacre(now = false){clearTimeout(massT);const leave=reducedMotion()?0:delayMs(300,SIM.speed);document.querySelectorAll('#massacre:not(.leaving)').forEach(e=>{if(now||leave<=0){e.remove();return}e.classList.add('leaving');setTimeout(()=>e.remove(),leave)})}
-/** Alerta de massacre FLOTANTE sobre la barra del HUD (no dentro del panel). ms = autocierre (0 = hasta hideMassacre). */
-function showMassacre(w: number, t: number, ms = 0) {
-  hideMassacre(true);
-  sfxX.massacre();
-  const e = document.createElement('div'); e.id = 'massacre'; e.className = 'vs-massacre';
-  e.innerHTML = `💥 <b>Massacre!</b> ${escH(lab(w))} absorbeix també ${escH(lab(t))}`;
-  document.getElementById('frame')!.appendChild(e);
-  if (ms > 0) massT = window.setTimeout(hideMassacre, ms / SIM.speed);
-}
-function pulseBorder(w: number) {
-  const d = arcs.filter(a => a.b === null ? owner(a.a) === w : (owner(a.a) === w && owner(a.b) !== w) || (owner(a.b) === w && owner(a.a) !== w)).map(a => a.d).join("");
-  if (d) flashLine(d, col(w), true);
-}
-function smartFrameAfter(w: number) {
-  const emp = G.E.get(w);
-  if (emp && G.S.size > 0 && emp.m.size / G.S.size >= 0.45) return;
-  frame([...G.S]);
-}
-async function massacreFusion(w: number, t: number, tok: number) {
-  showMassacre(w, t);
-  setBattleFocus({ atk: w, def: t });
-  await frame([...G.E.get(w)!.m, ...G.E.get(t)!.m], 750);
-  if (tok !== SIM.tok) { hideMassacre(); return; }
-  flashLine(contactD(w, t), '#da121a', true); shake();
-  await runFusion(w, t).done;
-  if (tok !== SIM.tok) { hideMassacre(); return; }
-  if (reducedMotion()) await pause(1200,SIM.speed,true,1200);
-  if (tok !== SIM.tok) { hideMassacre(); return; }
-  pulseBorder(w);
-  hideMassacre();
-  clearBattleFocus(); smartFrameAfter(w); scheduleSync(); refreshFront(); saveSimState();
-}
-
 /* ---------- Conquesta doble ---------- */
 function neighborMunis(id: number): number[] {
   const e = G.E.get(id);
@@ -488,20 +458,72 @@ if(luEl)luEl.onchange=()=>{populateLibreUnits();syncContinue()};
 $("#bl-aleatori").onclick=()=>{const sel=$<HTMLSelectElement>("#sc-libre");sel.value=String(Math.floor(Math.random()*sel.options.length));};
 $("#bl").onclick=()=>{const v=$<HTMLSelectElement>("#sc-libre").value;startLibre(v?+v:undefined);};
 $("#blc").onclick=()=>continueLibre();
-$("#bs").onclick=()=>startSim("m");
-$("#bsc").onclick=()=>startSim("c");
+$("#bs").onclick=()=>{void requestNewSim("m")};
+$("#bsc").onclick=()=>{void requestNewSim("c")};
 $("#bc").onclick=()=>continueSim("m");
 $("#bcc").onclick=()=>continueSim("c");
 if(DEV_TOOLS){
 }
+function forceLastBattle(){
+ if(!G||G.mode==="l"||G.E.size<=2)return;
+ SIM.tok++;cancelFusion();resetFusion();clearBattleFocus();setNext(false);
+ const units=[...G.S];
+ // Elegimos 2 extremos opuestos por posición X (o Y si el ámbito es muy vertical)
+ const sortedX=[...units].sort((i,j)=>M[i][4]-M[j][4]);
+ const sortedY=[...units].sort((i,j)=>M[i][5]-M[j][5]);
+ const spanX=Math.abs(M[sortedX[sortedX.length-1]][4]-M[sortedX[0]][4]);
+ const spanY=Math.abs(M[sortedY[sortedY.length-1]][5]-M[sortedY[0]][5]);
+ const sorted=spanX>=spanY?sortedX:sortedY;
+ const seedA=sorted[0],seedB=sorted[sorted.length-1];
+ // Reconstruimos 2 imperios contiguos reales por BFS simultáneo
+ const side=new Map<number,number>([[seedA,0],[seedB,1]]);
+ const q=[seedA,seedB];
+ for(let qi=0;qi<q.length;qi++){
+  const u=q[qi],s=side.get(u)!;
+  for(const v of M[u][6]){if(G.S.has(v)&&!side.has(v)){side.set(v,s);q.push(v)}}
+ }
+ const a=G.ow[seedA],b=G.ow[seedB]===a?G.ow[sorted[Math.floor(sorted.length/2)]]:G.ow[seedB];
+ const empA=G.E.get(a)!,empB=G.E.get(b)!;
+ empA.m.clear();empB.m.clear();empA.pop=0;empB.pop=0;
+ G.E.clear();G.E.set(a,empA);G.E.set(b,empB);
+ for(const u of units){
+  const target=side.get(u)===1?b:a;
+  const emp=target===a?empA:empB;
+  G.ow[u]=target;emp.m.add(u);emp.pop+=M[u][2];
+ }
+ for(const i of G.S)paint(i);
+ refreshFront();setHud();scheduleSync();
+ loop({a,d:b});
+}
 /* ---------- Importar / exportar partida (JSON) ---------- */
 function toast(t:string){const e=document.createElement("div");e.className="toast";e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+let saveWarned=false;
+function warnSaveFailure(t:string){if(saveWarned)return;saveWarned=true;toast(t)}
+function saveOk(){saveWarned=false}
+function confirmOverwrite():Promise<boolean>{
+  return new Promise(resolve=>{
+    const d=document.createElement("dialog");
+    d.className="confirm-overwrite";
+    d.innerHTML=`<p>Has ja una partida guardada en aquest mode.</p><p>Si comences una partida nova, es perdà l'estat actual. Si vols conservar-la, exporta-la abans.</p><div class="row"><button class="g" id="confirm-cancel" type="button">Cancel·lar</button><button class="g" id="confirm-ok" type="button">Nova partida</button></div>`;
+    document.body.appendChild(d);
+    const close=(v:boolean)=>{d.close();resolve(v)};
+    d.querySelector("#confirm-cancel")!.addEventListener("click",()=>close(false));
+    d.querySelector("#confirm-ok")!.addEventListener("click",()=>close(true));
+    d.addEventListener("cancel",e=>{e.preventDefault();close(false)});
+    d.addEventListener("click",e=>{if(e.target===d)close(false)});
+    d.showModal();
+  });
+}
+async function requestNewSim(kind:UMode){
+  if(hasSave(localStorage,simKey(kind))&&!(await confirmOverwrite()))return;
+  startSim(kind);
+}
 /* Format de fitxer SIMPLE (versio 2): només cal llistar els imperis. Els municipis que no hi surten són independents. */
 const byName=new Map<string,number>(),byCodi=new Map<string,number>();
 M.forEach((m,i)=>{byName.set(m[0].trim().toLowerCase(),i);byCodi.set(String(m[7]),i)});
 /* Converteix qualsevol format acceptat (simple v2, antic intern o 'conquestcat-simulation') a l'estat intern. */
 function parseSim(j:any){return parseSimState(j,{unitMode:UM,unitPlural:UL().pl,M,byCodi,byName,byC})}
-function exportSim(kind:UMode=UM){exportSimFile(kind,kind=="c"?buildCom().M:MM,toast)}
+function exportSim(kind:UMode=UM){exportSimFile(kind,unitList(kind),toast)}
 
 $("#bx").onclick=()=>exportSim("m");
 $("#bxc").onclick=()=>exportSim("c");
@@ -510,18 +532,25 @@ $("#bi").onclick=()=>$<HTMLInputElement>("#fi").click();
 const onImport=(kind:UMode)=>async(e:Event)=>{
  const inp=e.target as HTMLInputElement,f=inp.files?.[0];inp.value="";if(!f)return;
  try{useUnits(kind);const st=parseSim(JSON.parse(await f.text()));if(!validState(st,M.length))throw new Error("bad");
-  const c=kind=="c"?"":typeof st.c==="string"&&byC[st.c]?st.c:"";
-  const key=kind=="c"?"cc_simc_state":"cc_sim_state";if(!writeSave(localStorage,key,makeSave({seed:st.seed,ep:String(st.ep||"").slice(0,4),c,round:st.round,S:st.S,ow:st.ow,E:st.E},"sim"))){toast("No s'ha pogut desar la partida importada");return}
+  const c=kind!="m"?"":typeof st.c==="string"&&byC[st.c]?st.c:"";
+  const key=simKey(kind);if(!writeSave(localStorage,key,makeSave({seed:st.seed,ep:String(st.ep||"").slice(0,4),c,round:st.round,S:st.S,ow:st.ow,E:st.E},"sim"))){toast("No s'ha pogut desar la partida importada");return}
   if(kind=="m")$<HTMLSelectElement>("#sc").value=c;$("#note").innerHTML="";toast("Partida importada");continueSim(kind)}
  catch(x:any){useUnits("m");toast(x?.message&&x.message!=="bad"?x.message:"El fitxer no és una partida vàlida")}};
 $<HTMLInputElement>("#fi").onchange=onImport("m");
 $<HTMLInputElement>("#fic").onchange=onImport("c");
+const withProv=(fn:()=>void)=>async()=>{if(await loadProvincias())fn();else toast("Falta public/provincias.json")};
+$("#bsp").onclick=withProv(()=>requestNewSim("p"));
+$("#bcp").onclick=withProv(()=>continueSim("p"));
+$("#bxp").onclick=withProv(()=>exportSim("p"));
+$("#bip").onclick=withProv(()=>$<HTMLInputElement>("#fip").click());
+$<HTMLInputElement>("#fip").onchange=onImport("p");
+watchTexts(()=>UM==="p");
 syncContinue();
 function startSim(kind:UMode="m"){libreDef=null;lastWasDouble=false;resetSimStats();useUnits(kind);
  snapDraw=snapBat=null;leaderId=null;setRedo();
- closeAll();setHookPending(true);colIdx.clear();resetFusion();
+ closeAll();colIdx.clear();resetFusion();
  clearBattleFocus();
- const c=kind=="c"?"":$<HTMLSelectElement>("#sc").value;
+ const c=kind!="m"?"":$<HTMLSelectElement>("#sc").value;
  simSeed=Math.floor(Math.random()*1e9);
  simRng=rng(simSeed);
  simEp="";
@@ -533,14 +562,14 @@ function startSim(kind:UMode="m"){libreDef=null;lastWasDouble=false;resetSimStat
  setRankPrev(new Map([...G.E.keys()].map(id=>[id,{pos:-1,size:1}])));
  refreshBorders();
  
- hideMenu(true);frame([...G.S],0);renderCtl();setHud();msg(vsCards(null,null,[],[],undefined,true)+`<div class="vs-round">Llesta · <b>${G.E.size}</b> imperis · llavor ${simSeed}</div>`+nxt());
+ hideMenu(true);frame([...G.S],0);renderCtl();setHud();msg(vsCards(null,null,[],[],undefined,true)+nxt());
 
  scheduleSync();saveSimState();}
-function saveLibreFromState(){const ok=writeSave(localStorage,libreKey(),makeSave({seed:simSeed,ep:simEp,c:scope(),round:G.round,S:[...G.S],ow:G.ow,E:[...G.E.entries()].map(([id,e])=>[id,{m:[...e.m],pop:e.pop}] as SavedEmpire),lives:G.lives,playerId:G.playerId},"libre"));if(!ok)console.warn("No s'ha pogut desar la partida lliure")}
-function saveSimState(){if(G.mode==="l"){libreRuntime.patchState({lives:G.lives??0,over:G.libreOver??false},{save:true});return}const ok=writeSave(localStorage,SK(),makeSave({seed:simSeed,ep:simEp,c:scope(),round:G.round,S:[...G.S],ow:G.ow,E:[...G.E.entries()].map(([id,e])=>[id,{m:[...e.m],pop:e.pop}] as SavedEmpire),doblePos,stats:getSimStats()},"sim"));if(!ok)console.warn("No s'ha pogut desar la partida")}
-function continueSim(kind:UMode="m"){libreDef=null;lastWasDouble=false;setSimStats((kind=="c"?undefined:undefined));snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();setHookPending(false);colIdx.clear();setRankPrev(null);const key=kind=="c"?"cc_simc_state":"cc_sim_state";const limit=kind=="c"?(COM?.M.length??buildCom().M.length):MM.length;const st=readSave(localStorage,key,limit,"sim");if(!st){toast("Partida guardada no vàlida; comença una partida nova");return}useUnits(kind);resetFusion();clearBattleFocus();simSeed=st.seed;simEp=String(st.ep||"");doblePos=typeof st.doblePos==="number"&&Number.isInteger(st.doblePos)&&st.doblePos>=0&&st.doblePos<3?st.doblePos:0;setSimStats(st.stats);simRng=rng(simSeed);SIM.tok++;stopCam();P.forEach(p=>{p.setAttribute("class","");p.style.cssText=""});const r=restoreState(st);const S=r.S;setGame(newGame("s",{S,round:st.round}));G.ow=r.ow;G.E=r.E;P.forEach((p,i)=>{if(!S.has(i)){p.style.fill="#17212f";p.style.stroke="#243049"}});G.E.forEach((e,id)=>e.m.forEach(i=>{G.ow[i]=id}));G.E.forEach((e,id)=>e.m.forEach(i=>paint(i)));fixColors();refreshBorders();scheduleSync();hideMenu(true);frame([...G.S],0);if(G.E.size<=1)fin();else{renderCtl();setHud();msg(vsCards(null,null,[],[],undefined,true)+`<div class="vs-round">Simulació restaurada · <b>${G.E.size}</b> imperis · batalla ${G.round+1}</div>`+nxt())}}
+function saveLibreFromState(){const ok=writeSave(localStorage,libreKey(),makeSave({seed:simSeed,ep:simEp,c:scope(),round:G.round,S:[...G.S],ow:G.ow,E:[...G.E.entries()].map(([id,e])=>[id,{m:[...e.m],pop:e.pop}] as SavedEmpire),lives:G.lives,playerId:G.playerId},"libre"));if(!ok){console.warn("No s'ha pogut desar la partida lliure");warnSaveFailure("No s'ha pogut desar la partida lliure. Comprova l'espai del navegador.")}else saveOk()}
+function saveSimState(){if(G.mode==="l"){libreRuntime.patchState({lives:G.lives??0,over:G.libreOver??false},{save:true});return}const ok=writeSave(localStorage,SK(),makeSave({seed:simSeed,ep:simEp,c:scope(),round:G.round,S:[...G.S],ow:G.ow,E:[...G.E.entries()].map(([id,e])=>[id,{m:[...e.m],pop:e.pop}] as SavedEmpire),doblePos,stats:getSimStats()},"sim"));if(!ok){console.warn("No s'ha pogut desar la partida");warnSaveFailure("No s'ha pogut desar la partida. Comprova l'espai del navegador.")}else saveOk()}
+function continueSim(kind:UMode="m"){libreDef=null;lastWasDouble=false;setSimStats((kind=="c"?undefined:undefined));snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();colIdx.clear();setRankPrev(null);const key=simKey(kind);const limit=unitList(kind).length;const st=readSave(localStorage,key,limit,"sim");if(!st){toast("Partida guardada no vàlida; comença una partida nova");return}useUnits(kind);resetFusion();clearBattleFocus();simSeed=st.seed;simEp=String(st.ep||"");doblePos=typeof st.doblePos==="number"&&Number.isInteger(st.doblePos)&&st.doblePos>=0&&st.doblePos<3?st.doblePos:0;setSimStats(st.stats);simRng=rng(simSeed);SIM.tok++;stopCam();P.forEach(p=>{p.setAttribute("class","");p.style.cssText=""});const r=restoreState(st);const S=r.S;setGame(newGame("s",{S,round:st.round}));G.ow=r.ow;G.E=r.E;P.forEach((p,i)=>{if(!S.has(i)){p.style.fill="#17212f";p.style.stroke="#243049"}});G.E.forEach((e,id)=>e.m.forEach(i=>{G.ow[i]=id}));G.E.forEach((e,id)=>e.m.forEach(i=>paint(i)));fixColors();refreshBorders();scheduleSync();hideMenu(true);frame([...G.S],0);if(G.E.size<=1)fin();else{renderCtl();setHud();msg(vsCards(null,null,[],[],undefined,true)+`<div class="vs-round">Simulació restaurada · <b>${G.E.size}</b> imperis · batalla ${G.round+1}</div>`+nxt())}}
 function startLibre(muniId?:number){
-  useUnits(libreUnit());snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();setHookPending(false);colIdx.clear();resetFusion();clearBattleFocus();libreDef=null;
+  useUnits(libreUnit());snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();colIdx.clear();resetFusion();clearBattleFocus();libreDef=null;
   const si=Math.floor(Math.random()*1e9);simSeed=si;simRng=rng(simSeed);simEp="";SIM.tok++;stopCam();P.forEach(p=>{p.setAttribute("class","");p.style.cssText=""});
   const id=muniId!==undefined?muniId:Math.floor(Math.random()*M.length);
   const livesEl=document.getElementById("libre-lives") as HTMLSelectElement|null;
@@ -553,7 +582,7 @@ function startLibre(muniId?:number){
   try{localStorage.removeItem(LIBRE_KEY)}catch(e){}
 }
 function continueLibre(){
-  libreDef=null;snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();setHookPending(false);colIdx.clear();resetFusion();clearBattleFocus();
+  libreDef=null;snapDraw=snapBat=null;leaderId=null;setRedo();closeAll();colIdx.clear();resetFusion();clearBattleFocus();
   const result=libre.continueResult();
   if(result.status==="missing"||result.status==="invalid"){toast("Partida lliure no vàlida; comença una partida nova");return}
   useUnits(libreUnit());
@@ -661,7 +690,7 @@ function loop(fx?:{a:number,d:number},announced=false){
   pn.innerHTML=vsCards(null,null,[],[]);
  if(G.E.size<=1)return fin();
  const seq=++loopSeq,tok=SIM.tok;
- if(TT.on&&!announced&&!hookPending&&G.round%3>0){   // la primera batalla no lleva rótulo
+ if(TT.on&&!announced&&G.round%3>0){   // la primera batalla no lleva rótulo
   showBattleBanner(G.round%3===1?2:3).then(()=>{if(seq===loopSeq&&tok===SIM.tok)loop(fx,true)});return}
  snapDraw=takeSnap();snapBat=null;setRedo();
  clearBattleFocus();
@@ -672,13 +701,12 @@ function loop(fx?:{a:number,d:number},announced=false){
  if (!fx && G.round % 3 === 0) {
     doblePos = Math.floor(simRng() * 3);
   }
-  dobleConquista = (G.round % 3 === doblePos);
+  dobleConquista = UM !== "p" && (G.round % 3 === doblePos);
   const a=fx&&fr.has(fx.a)?fx.a:ids[Math.floor(simRng()*ids.length)];
  // Precarga anticipada de los escudos candidatos del defensor en segundo plano durante el sorteo del atacante y el zoom.
  if(!reducedMotion()){const pre=new Set<number>(fr.get(a)!.map(j=>G.ow[j]!));pre.forEach(id=>{if(!embFinal.has(emblemUrl(id)))loadEmb(id)})}
- msg(vsCards(null,null,[],[]));
- if(hookPending){setHookPending(false);showHook(scope()||"Catalunya",UL().pl)}
- spin(ids,a,"rl",()=>{setBattleFocus({atk:a,cands:fr.get(a)!.map(j=>G.ow[j]!)});const tokA=SIM.tok;frame([...G.E.get(a)!.m,...fr.get(a)!],550);msg(vsCards(a,null,[],[]));
+msg(vsCards(null,null,[],[]));
+  spin(ids,a,"rl",()=>{setBattleFocus({atk:a,cands:fr.get(a)!.map(j=>G.ow[j]!)});const tokA=SIM.tok;frame([...G.E.get(a)!.m,...fr.get(a)!],550);msg(vsCards(a,null,[],[]));
   const l=fr.get(a)!,d=fx&&l.includes(fx.d)?fx.d:l[Math.floor(simRng()*l.length)];
   if(tokA!==SIM.tok)return;
   spin(l,d,"rd",()=>{setBattleFocus({atk:a,def:G.ow[d]});const tok=SIM.tok;frame([...G.E.get(a)!.m,...G.E.get(G.ow[d])!.m],450).then(camIdle).then(()=>{if(tok===SIM.tok)battle(a,G.ow[d])})})})}
@@ -686,7 +714,6 @@ function battle(a:number,d:number){runBattle(a,d)}
 
 /* ---------- Massacre: destello rojo en la frontera + temblor de cámara ---------- */
 initEffects(svg);
-function contactD(a:number,d:number){return arcs.filter(x=>x.b!==null&&((owner(x.a)===a&&owner(x.b)===d)||(owner(x.a)===d&&owner(x.b)===a))).map(x=>x.d).join("")}
 
 /* ---------- Repetir sorteig / batalla (botones fuera del lienzo, no salen en la grabación) ---------- */
 let snapDraw:Snap|null=null,snapBat:Snap|null=null,leaderId:number|null=null;
@@ -694,7 +721,7 @@ function takeSnap():Snap{return createSnap(doblePos,dobleConquista,colIdx)}
 function setRedo(){updateRedoButtons(snapDraw,snapBat)}
 /** Vuelve al estado guardado y corta cualquier animación en curso. El RNG NO se rebobina: al repetir sale un resultado distinto. */
 function restoreSnap(sn:Snap){
- SIM.tok++;stopCam();fusion?.cancel();resetFusion();
+ SIM.tok++;stopCam();cancelFusion();resetFusion();
  hideDoblePopup();closeAll();hideMassacre();setNext(false);clearBattleFocus();clearFlashes();
  P.forEach(p=>p.classList.remove("pop","dim"));
  applySnapToGame(sn,colIdx);lastWasDouble=false;
@@ -711,15 +738,13 @@ function checkLeader(){const L=rankList()[0]?.id??null;if(leaderId!==null&&L!==n
   nxt();
   if(extra){const pn=$("#pn");pn.insertAdjacentHTML("beforeend",extra)}}
 const closeAll=()=>{closeRank();hideMassacre()};
-function fin(){if(libreGuard())return;sfx.final();closeAll();G.over=1;clearBattleFocus();frame([...G.S],1400);confetti();hideSimNav();setNext(false);const t=[...G.E.entries()].sort((x,y)=>y[1].m.size-x[1].m.size)[0],c=scope()||"Catalunya";
- if(!t){msg(`<div class="vs-end"><b>🏆 ${c}</b><br><button class="g" id="mn">🏠 Menú</button></div>`);return}
- const st=getSimStats(),statsLine=st.massacres||st.doubles?`<br><small>💥 ${st.massacres} massacres · 🪙 ${st.doubles} dobles</small>`:"";
- G.txt=`Conquesta Catalunya 🎰 Simulació${UM=="c"?" de comarques":""} (${c})\n🏆 ${M[t[0]][0]} domina ${t[1].m.size} de ${G.S.size} ${UL().pl} en ${G.round} batalles`;
- try{localStorage.removeItem(SK());localStorage.setItem(UM=="c"?"cc_simc":"cc_sim",JSON.stringify({seed:simSeed,c,winner:M[t[0]][0],size:t[1].m.size,total:G.S.size,rounds:G.round}))}catch(e){}
- msg((G.last||"")+`<div class="vs-end"><b>🏆 ${G.E.size>1?"Major imperi:":"Conquesta "+c+"!"} ${M[t[0]][0]}</b><br>${G.txt.split("\n")[1]}${statsLine}<br><button id="sh">📤 Comparteix</button><button id="again">🔄 Una altra vegada</button><button class="g" id="mn">🏠 Menú</button></div>`,lastWasDouble)}
+initConquest({M:()=>M,arcs:()=>arcs,ctx:()=>ctx,owner,lab,col,paint,refreshBorders,refreshFront,scheduleSync,saveSimState});
+initGameEnd({M:()=>M,unit:()=>UM,UL,SK,seed:()=>simSeed,scope,emblemUrl,msg,libreGuard,closeAll:()=>closeAll(),refreshFront,scheduleSync,hideSimNav,setNext,stopPanelTimer:()=>clearTimeout(pnT),wasDouble:()=>lastWasDouble});
+initFlags({gg,emblems:emb,P:()=>P,path:i=>M[i][3],empires:()=>[...G.E].map(([id,e])=>[id,e.m]),on:()=>UM==="p"&&Object.keys(provincias()?.flags??{}).length>0,
+ flag:id=>{const f=provincias()?.flags[M[id][7]];return f?asset("banderas/"+f):null}});
 initHighlights({M:()=>M,P:()=>P,arcs:()=>arcs,owner,col,paint,setEmblemFocus,clearContact,highlightGroup,borderGroup});
 initLibreUI({M:()=>M,highlightGroup,getLibreDef:()=>libreDef,msg,vsCards,lab,setNext,closeAll,hideSimNav});
-initSimBattle({rng:()=>simRng(),empMult,vsCards,msg,showContact,contactLevel,contactBurst,contactD,clearBattleFocus,scheduleSync,refreshFront,saveSimState,runFusion,massacreFusion,neighEmpires,neighborMunis,afterBattle,battleLibreResult,onBattleStart:(a,d)=>{snapBat=takeSnap();snapBat.a=a;snapBat.d=d;setRedo();rerollSide={atk:false,def:false};if(G.mode==="l")dobleConquista=false},onResolveStart:()=>{lastWasDouble=false;if(G.mode==="l"){libreDef=null;highlightGroup.querySelectorAll('[data-def-sel="1"]').forEach(el=>el.remove())}},isDobleConquista:()=>dobleConquista,clearDobleConquista:()=>{dobleConquista=false},setRerollSide:(side,val)=>{rerollSide[side]=val},T});
+initSimBattle({noExtras:()=>UM==="p",rng:()=>simRng(),empMult,vsCards,msg,showContact,contactLevel,contactBurst,contactD,clearBattleFocus,scheduleSync,refreshFront,saveSimState,runFusion,massacreFusion,neighEmpires,neighborMunis,afterBattle,battleLibreResult,onBattleStart:(a,d)=>{snapBat=takeSnap();snapBat.a=a;snapBat.d=d;setRedo();rerollSide={atk:false,def:false};if(G.mode==="l")dobleConquista=false},onResolveStart:()=>{lastWasDouble=false;if(G.mode==="l"){libreDef=null;highlightGroup.querySelectorAll('[data-def-sel="1"]').forEach(el=>el.remove())}},isDobleConquista:()=>dobleConquista,clearDobleConquista:()=>{dobleConquista=false},setRerollSide:(side,val)=>{rerollSide[side]=val},T});
 initDoble({M:()=>M,rng:()=>simRng(),stopPanelTimer:()=>clearTimeout(pnT),markDouble:()=>{lastWasDouble=true},
  msg,lab,embUrl,loadEmb,setBattleFocus,clearBattleFocus,spinFocus,spinMuniFocus,neighEmpires,neighborMunis,runFusion,pulseBorder,scheduleSync,refreshFront,saveSimState});
 if(DEV_TOOLS){watchFrames();initCredits(MM,toast)}

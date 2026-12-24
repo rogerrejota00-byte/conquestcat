@@ -2,12 +2,12 @@ import { hasSave, readSave } from "./save";
 import type { Muni } from "./types";
 
 export function exportSimFile(
-  kind: "m" | "c",
+  kind: "m" | "c" | "p",
   M: Muni[],
   toast: (msg: string) => void,
 ) {
-  const U = kind === "c" ? "comarques" : "municipis";
-  const key = kind === "c" ? "cc_simc_state" : "cc_sim_state";
+  const U = kind === "p" ? "provincias" : kind === "c" ? "comarques" : "municipis";
+  const key = kind === "p" ? "cc_simp_state" : kind === "c" ? "cc_simc_state" : "cc_sim_state";
   if (!hasSave(localStorage, key)) {
     toast("No hi ha cap partida per exportar");
     return;
@@ -29,7 +29,7 @@ export function exportSimFile(
   const blob = new Blob([txt], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "conquesta-catalunya-" + (kind === "c" ? "comarques-" : "") + st.seed + "-batalla-" + st.round + ".json";
+  a.download = "conquesta-catalunya-" + (kind === "p" ? "provincias-" : kind === "c" ? "comarques-" : "") + st.seed + "-batalla-" + st.round + ".json";
   document.body.appendChild(a);
   a.click();
   a.remove();

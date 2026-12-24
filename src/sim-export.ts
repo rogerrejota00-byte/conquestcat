@@ -1,7 +1,7 @@
 import { validState, type SavedEmpire } from "./state.ts";
 
 export interface ParseSimContext {
-  unitMode: "m" | "c";
+  unitMode: "m" | "c" | "p";
   unitPlural: string;
   M: ReadonlyArray<readonly [string, unknown, number, ...unknown[]]>;
   byCodi: ReadonlyMap<string, number>;
@@ -59,7 +59,7 @@ export function parseSimState(j: unknown, ctx: ParseSimContext): ParsedSimState 
     throw new Error("bad");
   }
 
-  const c = ctx.unitMode === "c" ? "" : typeof obj.comarca === "string" && ctx.byC[obj.comarca] ? obj.comarca : "";
+  const c = ctx.unitMode !== "m" ? "" : typeof obj.comarca === "string" && ctx.byC[obj.comarca] ? obj.comarca : "";
   const S = c ? ctx.byC[c] : ctx.M.map((_, i) => i);
   const inS = new Set<number>(S);
   const ow: Record<number, number> = {};

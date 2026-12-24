@@ -6,27 +6,27 @@ body{--ml:max(10px,calc((100% - 900px) / 2));
 body.tiktok{--ml:calc(var(--tt-left) * 1%);--mr:calc(var(--tt-right) * 1%);--mb:calc(var(--tt-bottom) * 1%)}
 body.playing #map{top:0;bottom:0;left:0;width:100%;height:100%}
 body.tiktok.playing #frame::after{display:none}
-body.sim:not(.tiktok) #ctl{position:absolute;z-index:5;left:var(--ml);right:var(--mr);bottom:calc(10px + var(--safe-b));margin:0;width:auto;
-  flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px;
-  border-radius:calc(var(--rd,14px) + 4px);
-  background:#182030;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  border:var(--bw,1px) solid var(--bc,rgba(255,255,255,.16));
-  box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
-body:not(.tiktok) #nx{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;margin:0;
-  padding:12px 18px;font-size:15px;letter-spacing:.01em;border-radius:12px;
-  box-shadow:0 6px 22px rgba(252,196,25,.3);animation:nx-glow 1.8s ease-in-out infinite;
+body.sim:not(.tiktok) #ctl{position:absolute;z-index:5;left:var(--ml);right:var(--mr);bottom:calc(8px + var(--safe-b));margin:0;width:auto;
+  flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;
+  border-radius:14px;
+  background:rgba(16,24,39,.9);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06)}
+body:not(.tiktok) #nx{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;margin:0;
+  padding:8px 14px;font-size:13.5px;font-weight:700;letter-spacing:.01em;border-radius:10px;
+  box-shadow:0 4px 14px rgba(252,196,25,.28);animation:nx-glow 1.8s ease-in-out infinite;
   transition:opacity .2s,filter .2s}
 body:not(.tiktok) #nx[hidden]{display:flex;visibility:visible;opacity:.3;filter:grayscale(.9);
   pointer-events:none;animation:none;box-shadow:none}
 @keyframes nx-glow{0%,100%{box-shadow:0 6px 22px rgba(252,196,25,.28)}50%{box-shadow:0 6px 30px rgba(252,196,25,.55)}}
-body:not(.tiktok) #simnav{flex:1 1 auto;flex-wrap:nowrap;justify-content:space-between;gap:8px}
-#simnav .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:rgba(255,255,255,.06);
+body:not(.tiktok) #simnav{flex:0 1 auto;flex-wrap:nowrap;justify-content:flex-end;gap:6px}
+#simnav .seg{display:flex;gap:2px;padding:2px;border-radius:10px;background:rgba(255,255,255,.06);
   box-shadow:inset 0 0 0 1px var(--line)}
-body:not(.tiktok) #simnav .seg button{padding:7px 12px;font-size:13px;border-radius:10px;min-width:42px}
+body:not(.tiktok) #simnav .seg button{padding:5px 10px;font-size:12px;border-radius:8px;min-width:36px}
 body:not(.tiktok) #simnav .seg button.g{background:transparent;box-shadow:none;color:var(--mu)}
-#simnav .ico{display:flex;gap:6px}
-body:not(.tiktok) #simnav .ico button{width:42px;height:38px;padding:0;display:grid;place-items:center;font-size:17px;border-radius:12px}
+#simnav .ico{display:flex;gap:4px}
+body:not(.tiktok) #simnav .ico button{width:34px;height:32px;padding:0;display:grid;place-items:center;font-size:15px;border-radius:9px}
 body:not(.tiktok) #simnav .ico #sx{color:#da121a}
 @media (min-width:560px){
 body:not(.tiktok) #nx{flex:1 1 auto}
@@ -34,11 +34,10 @@ body:not(.tiktok) #nx{flex:1 1 auto}
 @media (prefers-reduced-motion:reduce){
 body:not(.tiktok) #nx{animation:none}
 }
-@media (max-width:247px){
-body.sim:not(.tiktok) #ctl{min-height:185px}
-}
-@media (min-width:248px) and (max-width:520px){
-body.sim:not(.tiktok) #ctl{min-height:152px}
+@media (max-width:520px){
+body.sim:not(.tiktok) #ctl{min-height:0}
+body:not(.tiktok) #nx{flex:1 1 100%;padding:8px 12px}
+body:not(.tiktok) #simnav{flex:1 1 100%;justify-content:space-between}
 }
 @media (min-width:900px){
 html body #ttcfg{left:auto;right:0;bottom:auto;top:0;transform:none;width:360px;max-height:100dvh;border-radius:0 0 0 14px}

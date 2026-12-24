@@ -3,11 +3,12 @@
 <title>Conquesta Catalunya · Municipis a cop de dau</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Conquesta Catalunya: conquereix els 947 municipis a cop de dau. Simulació.">
-<meta name="theme-color" content="#0b0f16">
+<meta name="theme-color" content="#070b14">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Conquesta">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 </head><body>
 
@@ -29,7 +30,7 @@
     </div>
   </div>
   <footer id="ctl">
-    <button id="nx" hidden>⏭ Següent batalla</button>
+    <button id="nx" hidden>Següent batalla</button>
     <nav id="simnav" aria-label="Controls de simulació"></nav>
   </footer>
 </div>
@@ -37,15 +38,14 @@
 <!-- Menú -->
 <div id="menu"><div class="menu-in">
   <h1>CONQUESTA <span>CATALUNYA</span></h1>
-  <p class="sub">Conquereix els 947 municipis a cop de dau. Aprèn geografia catalana.</p>
-
+  <p class="sub">Conquereix els 947 municipis a cop de dau.</p>
   <section class="menu-sec">
-    <h2>Simulació</h2>
+    <h2>Simulació per municipis</h2>
     <div class="row">
       <select id="sc"></select>
     </div>
     <div class="row">
-      <button class="g" id="bs">🎰 Simulació</button>
+      <button class="g" id="bs">Nova partida</button>
       <button class="g" id="bc" style="display:none">▶️ Continua</button>
     </div>
     <div class="row" data-dev>
@@ -60,7 +60,13 @@
     </div>
   </section>
 
-  <section class="menu-sec">
+  <section class="menu-sec todo" aria-disabled="true">
+    <h2>Simulacions pendents</h2>
+    <div class="todo-row"><span>Simulació per comarques</span><b>Treballant</b></div>
+    <div class="todo-row"><span>Simulació per províncies</span><b>Treballant</b></div>
+  </section>
+
+  <section class="menu-sec" data-dev>
     <h2>Simulació de comarques</h2>
     <div class="row">
       <button class="g" id="bsc">🗺️ Simulació de comarques</button>
@@ -73,7 +79,20 @@
     </div>
   </section>
 
-  <section class="menu-sec">
+  <section class="menu-sec" data-dev>
+    <h2>Simulación de provincias de España</h2>
+    <div class="row">
+      <button class="g" id="bsp">🇪🇸 Simulación de provincias</button>
+      <button class="g" id="bcp" style="display:none">▶️ Continuar</button>
+    </div>
+    <div class="row">
+      <button class="g" id="bxp">📤 Exportar partida</button>
+      <button class="g" id="bip">📥 Importar partida</button>
+      <input type="file" id="fip" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="menu-sec" data-dev>
     <h2>Modo Libre</h2>
     <div class="row">
       <select id="libre-unit" aria-label="Unitat del mapa">
@@ -96,11 +115,19 @@
 
   <div id="note"></div>
   <details><summary>Com es juga</summary>
-    <p>Comences en un municipi i ataques els seus veïns (els verds). Cada combat són 3 rondes: tots dos tiren un dau per ronda i sumen. Els punts es multipliquen segons la població de l'imperi: ×1 fins a 2.000 hab. i va pujant fins a un màxim de ×1,8 (cap als 400.000). Si el rival té 30 vegades menys població, tira un quart dau i es queda amb els 3 millors. Empat: es torna a tirar.</p>
-    <p><b>Simulació:</b> sempre es conquereix l'<b>imperi sencer</b>. <b>Massacre:</b> si la victòria és per més del doble, el guanyador també absorbeix el seu veí més dèbil. <b>Conquesta doble:</b> una moneda per episodi; amb cara, el guanyador s'endú un imperi veí sencer.</p>
-    <p><b>Simulació de comarques:</b> les mateixes regles que la simulació de municipis, però cada unitat és una comarca sencera (població = suma dels seus municipis; veïnes = comarques que es toquen). Té la seva pròpia partida guardada, llavor, episodi i fitxer JSON.</p>
-    <p>Les poblacions són una estimació a partir de les seccions censals. Les fronteres estan simplificades. Dades de límits: ICGC. Joc de ficció.</p>
+    <p><b>Simulació per municipis</b></p>
+    <p>Els 947 municipis de Catalunya comencen sent imperis independents i s'enfronten a cop de dau. En cada batalla es tiren 3 daus per bàndol i se sumen els punts, multiplicats segons la població de l'imperi (de ×1 fins a ×1,8).</p>
+    <p>Si el rival té 30 vegades menys població, tira un quart dau i es queda amb els 3 millors. En cas d'empat, es torna a tirar.</p>
+    <p>Sempre es conquereix l'<b>imperi sencer</b>. Amb una <b>Massacre</b> (victòria per més del doble), el guanyador absorbeix també el seu veí més dèbil.</p>
+    <p><b>Conquista doble</b>: de cada tres batalles, una es de conquista doble. Es llança una moneda. Si surt cara, el guanyador també conquereix un imperi veí a l'atzar; si surt creu, res.</p>
+    <p>Les poblacions són estimacions a partir de seccions censals i les fronteres estan simplificades. Dades: ICGC. Joc de ficció.</p>
   </details>
+  <details><summary>Dades i privacitat</summary>
+    <p>Fronteres i municipis: ICGC, mitjançant el repositori ArnauInes/geometries_cat_bcn_2024. Poblacions: estimacions a partir de seccions censals (dades ICGC). El joc és de ficció i no està afiliat a cap organització.</p>
+    <p>Privacitat: no hi ha backend ni cookies. L'estat de la partida es desa al localStorage del navegador; pots exportar/importar-lo o esborrar-lo des de la configuració del navegador.</p>
+    <p>Les llicències dels orígens dels dados corresponen a les fonts originals; consulta-les abans de reutilitzar-los.</p>
+  </details>
+  <p style="text-align:center;margin:16px 0 0"><a href="https://paypal.me/rogerrejota" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--tx);text-decoration:none;font-size:13px;font-weight:600">☕ Invita'm a un cafè (PayPal)</a></p>
 </div></div>
 
 <!-- Ajustes TikTok (desplegable inferior) -->

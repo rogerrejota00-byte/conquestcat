@@ -3,6 +3,7 @@ import { $, escH, reducedMotion } from "./dom";
 import { G, SIM } from "./store";
 import { frame } from "./camera";
 import { planDouble } from "./rules";
+import { DEV_TOOLS } from "./tiktok";
 import { sfx } from "./sound";
 import { sfxX } from "./sound-extra";
 import { delayMs, pause } from "./timing";
@@ -78,7 +79,7 @@ if (!pack) {
   await frame([...mine, ...border], 650);
   if (tok !== SIM.tok) { hideDoblePopup(); return null; }
 }
-const { heads: esCara, target: planned } = planDouble(cands, d.rng);   // resultado primero, animación después
+const { heads: esCara, target: planned } = planDouble(cands, d.rng, DEV_TOOLS ? 0.65 : 0.5);   // resultado primero, animación después
 if (reduced) {
   coin.style.transition = 'none';
   coin.className = 'coin ' + (esCara ? 'coin-flip-cara' : 'coin-flip-cruz');

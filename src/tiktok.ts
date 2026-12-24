@@ -1,4 +1,5 @@
 import { dieFace } from "./dice";
+import { asset } from "./assets.ts";
 import { $, nameFs } from "./dom";
 
 export interface TikTokDeps{msg:(h:string)=>void;renderCtl:()=>void;fitAll:()=>void;hideSimNav:()=>void;showMenu:()=>void;refit:()=>void}
@@ -33,8 +34,8 @@ function applyTT(){
  deps.refit();
  if(DEV_TOOLS)try{localStorage.setItem("cc_tt",JSON.stringify(TT))}catch(e){}}
 let ttPrev=false;
-const demoCards=()=>{const c=(k:string,r:string,n:string,v:number[],w:string)=>`<div class="vs-card ${k} locked${w}"><div class="vs-role">${r}</div><div class="vs-name"><div class="reel locked"><b style="font-size:${nameFs(n)}">${n}</b></div></div><div class="vs-chips"><span class="vs-chip-row"><img class="vs-chip-ico vs-chip-ico-pop" src="/icons/poblacion.svg" alt="">2mil <span class="vs-chip-gold">(x1.0)</span></span><span class="vs-chip-row"><img class="vs-chip-ico" src="/icons/castillo.svg" alt="">1</span></div><div class="vs-dice">${v.map(x=>`<span class="die">${dieFace(x)}</span>`).join("")}</div><div class="vs-sum"><span class="f">x 1.0</span><span class="r">${v.reduce((a,b)=>a+b,0)}.0</span></div></div>`;
-  return `<div class="versus"><div class="vs-side atk">${c("atk","","Vilamòs",[4,2,6],"")}</div><img class="vs-mid" src="/icons/vs_icon.png" alt="VS"><div class="vs-side def">${c("def","","Sant Pau de Segúries",[5,6,3]," win")}</div></div><button class="g" disabled>⏭ Següent batalla</button>`};
+const demoCards=()=>{const c=(k:string,r:string,n:string,v:number[],w:string)=>`<div class="vs-card ${k} locked${w}"><div class="vs-role">${r}</div><div class="vs-name"><div class="reel locked"><b style="font-size:${nameFs(n)}">${n}</b></div></div><div class="vs-chips"><span class="vs-chip-row"><img class="vs-chip-ico vs-chip-ico-pop" src="${asset("icons/poblacion.svg")}" alt="">2mil <span class="vs-chip-gold">(x1.0)</span></span><span class="vs-chip-row"><img class="vs-chip-ico" src="${asset("icons/castillo.svg")}" alt="">1</span></div><div class="vs-dice">${v.map(x=>`<span class="die">${dieFace(x)}</span>`).join("")}</div><div class="vs-sum"><span class="f">x 1.0</span><span class="r">${v.reduce((a,b)=>a+b,0)}.0</span></div></div>`;
+  return `<div class="versus"><div class="vs-side atk">${c("atk","","Vilamòs",[4,2,6],"")}</div><img class="vs-mid" src="${asset("icons/vs_icon.png")}" alt="VS"><div class="vs-side def">${c("def","","Sant Pau de Segúries",[5,6,3]," win")}</div></div><button class="g" disabled>⏭ Següent batalla</button>`};
 /** Abre/cierra el panel. Si no hay partida, enseña una vista previa con datos de ejemplo para ajustar con el mapa real detrás. */
 export function ttOpen(open:boolean){
  if(open){if(!document.body.classList.contains("playing")){ttPrev=true;document.body.classList.add("playing","sim","tt-prev");

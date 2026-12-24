@@ -8,10 +8,10 @@ export function weakest(ids:Iterable<number>,E:Map<number,{m:Set<number>;pop:num
   if(!b||e.m.size<b.m.size||(e.m.size===b.m.size&&e.pop<b.pop))best=n}
  return best}
 
-/** Resultado de la conquista doble: moneda (80 % cara) y, si sale cara, imperio elegido. */
-export function planDouble(cands:number[],rng:()=>number):{heads:boolean;target:number|null}{
- const heads=rng()<0.8;
- return{heads,target:heads?cands[Math.floor(rng()*cands.length)]:null}}
+/** Resultado de la conquista doble: moneda (p de cara) y, si sale cara, imperio elegido. */
+export function planDouble(cands:number[],rng:()=>number,p=0.5):{heads:boolean;target:number|null}{
+  const heads=rng()<p;
+  return{heads,target:heads?cands[Math.floor(rng()*cands.length)]:null}}
 /** El ganador se queda con el imperio perdedor entero. */
 export function transfer(E:Map<number,{m:Set<number>;pop:number}>,ow:Record<number,number>,w:number,lo:number){
  const W=E.get(w)!,L=E.get(lo)!,kept=[...W.m],gained=[...L.m];

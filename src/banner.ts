@@ -6,8 +6,12 @@ import { SIM } from "./store";
 import { delayMs } from "./timing";
 
 // Imágenes en public/icons/ (se precargan para que no aparezcan en blanco).
-const IMG={2:"icons/sec_bat.png",3:"icons/ult_bat.png"} as const;
-Object.values(IMG).forEach(src=>{new Image().src=src});
+import { asset } from "./assets.ts";
+const IMG={2:asset("icons/sec_bat.png"),3:asset("icons/ult_bat.png")} as const;
+const IMG_ESP={2:asset("icons/sec_bat_esp.png"),3:asset("icons/ult_bat_esp.png")} as const;
+const preload=(src:string)=>{const im=new Image();im.src=src};
+Object.values(IMG).forEach(preload);
+if(document.body.classList.contains("spain"))Object.values(IMG_ESP).forEach(preload);
 
 /** Anuncio animado entre batallas: ágil con rebote en la 2, golpe épico con destello en la última (3). */
 export async function showBattleBanner(n:2|3):Promise<void>{
@@ -15,7 +19,8 @@ export async function showBattleBanner(n:2|3):Promise<void>{
  if(reducedMotion())return;
  sfxX.banner(n);
  const e=document.createElement("div");e.id="banner";if(n===3)e.className="ult";
- const img=document.createElement("img");img.src=IMG[n];img.alt=n===3?"Última batalla":"Segunda batalla";e.appendChild(img);
+ const imgs=document.body.classList.contains("spain")?IMG_ESP:IMG;
+ const img=document.createElement("img");img.src=imgs[n];img.alt=n===3?"Última batalla":"Segunda batalla";e.appendChild(img);
  $("#frame").appendChild(e);
  const kf:Keyframe[]=n===3?[
   {transform:"scale(1.85)",opacity:0,filter:"drop-shadow(0 0 0 rgba(252,196,25,0))",easing:"cubic-bezier(.15,.9,.2,1)"},

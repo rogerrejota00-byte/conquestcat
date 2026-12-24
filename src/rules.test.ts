@@ -17,5 +17,5 @@ describe("fronteras",()=>{
 describe("conquista",()=>{
  it("el ganador absorbe el imperio entero",()=>{const E=new Map([[1,emp(1,10)],[2,{m:new Set([5,6]),pop:20}]]),ow:Record<number,number>={0:1,5:2,6:2};
   expect(transfer(E,ow,1,2).gained).toEqual([5,6]);expect(E.get(1)!.pop).toBe(30);expect(E.has(2)).toBe(false);expect(ow[6]).toBe(1)});
- it("cruz no consume el segundo número",()=>{let n=0;expect(planDouble([3],()=>{n++;return .9})).toEqual({heads:false,target:null});expect(n).toBe(1)});
+ it("cruz no consume el segundo número",()=>{let n=0;expect(planDouble([3],()=>{n++;return .9},0.8)).toEqual({heads:false,target:null});expect(n).toBe(1)});
 });
