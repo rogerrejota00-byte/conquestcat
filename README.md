@@ -51,7 +51,6 @@ Sube la carpeta `dist/` a Cloudflare Pages, Netlify o GitHub Pages, con HTTPS.
 - Fronteras y municipios: ICGC, vía el repositorio `ArnauInes/geometries_cat_bcn_2024`.
 - Poblaciones: estimaciones a partir de secciones censales (datos ICGC).
 - El juego es de ficción y no está afiliado a ninguna organización.
-- Las licencias de los datos corresponden a los orígenes; revísalas antes de reutilizarlos.
 
 No hay backend ni cookies. El estado de la partida se guarda en `localStorage` del navegador;
 puedes exportar/importarlo como JSON o borrarlo desde la configuración del navegador.

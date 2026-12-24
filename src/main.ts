@@ -504,7 +504,7 @@ function confirmOverwrite():Promise<boolean>{
   return new Promise(resolve=>{
     const d=document.createElement("dialog");
     d.className="confirm-overwrite";
-    d.innerHTML=`<p>Has ja una partida guardada en aquest mode.</p><p>Si comences una partida nova, es perdà l'estat actual. Si vols conservar-la, exporta-la abans.</p><div class="row"><button class="g" id="confirm-cancel" type="button">Cancel·lar</button><button class="g" id="confirm-ok" type="button">Nova partida</button></div>`;
+    d.innerHTML=`<p>Ja tens una partida desada en aquest mode.</p><p>Si comences una partida nova, perdràs l'estat actual. Si vols conservar-la, exporta-la abans de continuar.</p><div class="row"><button class="g" id="confirm-cancel" type="button">Cancel·lar</button><button class="g" id="confirm-ok" type="button">Nova partida</button></div>`;
     document.body.appendChild(d);
     const close=(v:boolean)=>{d.close();resolve(v)};
     d.querySelector("#confirm-cancel")!.addEventListener("click",()=>close(false));
